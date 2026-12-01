@@ -75,3 +75,45 @@ test('isValidCertName: acepta nombres de certbot, rechaza inyección', () => {
   assert.strictEqual(isValidCertName(''), false);
   assert.strictEqual(isValidCertName(null), false);
 });
+
+// ── Comprobación previa a Certbot ──
+const { isCloudflareIp, sslPrecheck, ufwAllows80 } = require('../lib/ssl');
+const SRV = ['38.19.202.241'];
+const names = ['ejemplo.es', 'www.ejemplo.es'];
+
+test('sslPrecheck: todo apuntando al servidor → ok', () => {
+  const dns = { 'ejemplo.es': { a: SRV }, 'www.ejemplo.es': { a: SRV } };
+  assert.deepStrictEqual(sslPrecheck({ names, dns, serverIps: SRV }), { ok: true, problems: [] });
+});
+
+test('sslPrecheck: falta www, IP ajena, AAAA ajeno y puerto 80 cerrado', () => {
+  const dns = { 'ejemplo.es': { a: ['1.2.3.4'], aaaa: ['2001:db8::1'] } };
+  const r = sslPrecheck({ names, dns, serverIps: SRV, port80: false });
+  assert.strictEqual(r.ok, false);
+  assert.strictEqual(r.problems.length, 4);
+  assert.match(r.problems.join('\n'), /no a este servidor/);
+  assert.match(r.problems.join('\n'), /AAAA/);
+  assert.match(r.problems.join('\n'), /www\.ejemplo\.es no tiene registro A/);
+  assert.match(r.problems.join('\n'), /puerto 80/);
+});
+
+test('sslPrecheck: Cloudflare se detecta y, sin IPs del servidor, no se compara', () => {
+  const dns = { 'ejemplo.es': { a: ['104.21.3.4'] }, 'www.ejemplo.es': { a: ['9.9.9.9'] } };
+  const r = sslPrecheck({ names, dns, serverIps: [] });
+  assert.strictEqual(r.problems.length, 1);
+  assert.match(r.problems[0], /Cloudflare/);
+});
+
+test('isCloudflareIp', () => {
+  assert.ok(isCloudflareIp('104.16.0.1'));
+  assert.ok(isCloudflareIp('172.67.200.1'));
+  assert.ok(!isCloudflareIp('38.19.202.241'));
+  assert.ok(!isCloudflareIp('no-ip'));
+});
+
+test('ufwAllows80', () => {
+  assert.ok(ufwAllows80('Status: inactive'));
+  assert.ok(ufwAllows80('Status: active\n\nTo   Action  From\n80/tcp   ALLOW   Anywhere\n'));
+  assert.ok(ufwAllows80('Status: active\nNginx Full                 ALLOW       Anywhere\n'));
+  assert.ok(!ufwAllows80('Status: active\n22/tcp   ALLOW   Anywhere\n8080/tcp   ALLOW   Anywhere\n'));
+});

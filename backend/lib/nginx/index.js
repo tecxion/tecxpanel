@@ -21,6 +21,7 @@
 const path = require('path');
 const fs = require('fs');
 const { runSafe } = require('../common/run');
+const { checkSslPrereqs } = require('../ssl/precheck');
 
 // Carpetas estándar de Nginx en Debian/Ubuntu:
 //  - sites-available: donde viven TODOS los ficheros de configuración.
@@ -240,6 +241,9 @@ async function installSsl(domain, opts = {}) {
   const { www = isApexDomain(domain) } = opts;
   const args = ['--nginx', '-d', domain];
   if (www) args.push('-d', `www.${domain}`);
+  // Sin esto, cada intento fallido cuenta para el bloqueo de 1 h de Let's Encrypt.
+  const pre = await checkSslPrereqs(www ? [domain, `www.${domain}`] : [domain]);
+  if (!pre.ok) throw new Error('No se pide el certificado todavía: ' + pre.problems.join(' '));
   // --expand: si ya hay un cert que cubre un subconjunto o superconjunto de
   //   estos dominios (típico: crear vhost con www cuando antes existía sin
   //   www, o al revés), lo reemplaza en vez de fallar en --non-interactive.

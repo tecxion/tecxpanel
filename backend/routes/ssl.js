@@ -14,6 +14,7 @@ const { ok, fail, clientIp, run, runSafe, wrap } = require('../lib/helpers');
 const { isValidDomain } = require('../lib/validators');
 const { parseCertbotCertificates, certCategory, isValidCertName } = require('../lib/ssl');
 const nginx = require('../lib/nginx');
+const { checkSslPrereqs } = require('../lib/ssl/precheck');
 const { audit } = require('../database');
 
 const router = express.Router();
@@ -88,7 +89,14 @@ router.post('/issue', wrap(async (req, res) => {
   audit(req.user.username, clientIp(req), 'ssl.issue', domain);
   const { write, done } = startStream(res);
   write(`▶ Emitiendo certificado para ${domain}${www ? ' (+www)' : ''}...\n`);
-  write('  El dominio debe apuntar ya a este servidor y tener un sitio en Nginx.\n\n');
+  write('  Comprobando DNS, IP y puerto 80 antes de llamar a Let\'s Encrypt...\n');
+  const pre = await checkSslPrereqs(www ? [domain, `www.${domain}`] : [domain]);
+  if (!pre.ok) {
+    for (const p of pre.problems) write(`  ✖ ${p}\n`);
+    write('\nNo se ha pedido el certificado (así no gastas intentos: Let\'s Encrypt bloquea 1 h tras 5 fallos). Corrígelo y vuelve a intentarlo.\n');
+    return done(1);
+  }
+  write('  ✓ Todo en orden.\n\n');
 
   const args = ['--nginx', '-d', domain];
   if (www) args.push('-d', `www.${domain}`);

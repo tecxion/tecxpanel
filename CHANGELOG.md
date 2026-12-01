@@ -8,6 +8,10 @@ Versionado `MAYOR.MENOR.PARCHE`, empezando en 2.0.0:
 Para publicar una versión: editar `VERSION` y `package.json`, añadir su sección aquí
 (`## X.Y.Z — fecha`) y hacer push a `main`. Los paneles detectan el cambio de `VERSION`.
 
+## 2.7.0 — 2026-12-01
+
+- **Comprobación previa al SSL**: antes de llamar a Certbot (botón de SSL, sitios, catálogo, correo, Docker y phpMyAdmin/Adminer) se comprueba que el dominio y `www` resuelven a la IP del servidor, que no hay un AAAA ajeno (Let's Encrypt lo prefiere al A), que no pasa por el proxy de Cloudflare y que UFW permite el puerto 80. Si algo falla se explica qué corregir y no se pide el certificado, así no se gasta ninguno de los 5 intentos por hora de Let's Encrypt.
+
 ## 2.6.2 — 2026-12-01
 
 - Vuelve la zona para **arrastrar y soltar el ZIP** (o hacer clic) al crear un sitio web o una app; se había perdido al rehacer el selector de origen del código.

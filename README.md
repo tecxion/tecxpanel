@@ -83,7 +83,7 @@ Está desarrollado como una **SPA (Single Page Application)** modular en el fron
 
 ---
 
-## 🆕 Novedades 2.1 → 2.6
+## 🆕 Novedades 2.1 → 2.7
 
 Resumen de lo añadido tras la v2.0 (detalle completo en [`CHANGELOG.md`](CHANGELOG.md)):
 
@@ -95,6 +95,7 @@ Resumen de lo añadido tras la v2.0 (detalle completo en [`CHANGELOG.md`](CHANGE
 | **2.4** | **Recordar dispositivo** 30 días (cookie `HttpOnly` rotativa, revocable desde Ajustes; reusar una cookie vieja revoca todo y avisa). |
 | **2.5** | **Aprobación de inicios de sesión por Telegram** con botones Aprobar / Denegar. |
 | **2.6** | **Passkeys (WebAuthn)**: entrar con huella, Face ID, PIN o llave de seguridad, sin contraseña ni 2FA. En 2.6.2 vuelve la zona para arrastrar el ZIP. |
+| **2.7** | **Comprobación previa al SSL** (DNS, AAAA, Cloudflare y puerto 80) para no quemar los intentos de Let's Encrypt. |
 
 La versión instalada se ve en **Ajustes → Acerca de**; el panel avisa cuando hay una nueva.
 
@@ -310,6 +311,9 @@ La sección **Sitios y apps** (antes «Sitios web» + «Aplicaciones», ahora fu
 1.  Entra en **Sitios y apps** → **Nuevo sitio web**, escribe el dominio (apuntado por DNS a tu VPS), elige el tipo y, si quieres, el origen del código.
 2.  Para una aplicación **Node.js/React/Python** pulsa **Nueva app**: abre el **asistente de despliegue** que sube el código y lo pone en marcha por ti (ver abajo).
 3.  Emite el certificado **SSL** con un clic desde la sección **SSL** (Certbot) para forzar HTTPS.
+
+> [!NOTE]
+> **Comprobación previa al SSL:** antes de llamar a Let's Encrypt el panel comprueba que el dominio (y `www`) resuelve a la IP del servidor, que no hay un registro AAAA ajeno, que no pasa por el proxy de Cloudflare y que UFW deja el puerto 80. Si algo falla, te dice qué corregir y **no gasta intentos**.
 
 > [!WARNING]
 > **Si Certbot falla con `too many failed authorizations`**, Let's Encrypt te ha bloqueado una hora tras 5 validaciones fallidas. Espera a la hora indicada y, antes de reintentar, comprueba que los registros **A** de `@` y `www` apuntan a la IP del VPS (`dig +short tudominio.com`), que el puerto **80** está abierto en el firewall y que el dominio no pasa por un proxy como Cloudflare (nube naranja). Puedes probar sin gastar intentos con `certbot certonly --nginx -d tudominio.com -d www.tudominio.com --dry-run`.
