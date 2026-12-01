@@ -37,3 +37,8 @@ graphify-out/
 
 # Herramientas locales / Superpowers
 .superpowers/
+.agents/
+.claude/
+.codegraph/
+.codex/
+.cursor/
