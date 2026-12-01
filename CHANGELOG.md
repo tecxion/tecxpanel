@@ -8,6 +8,10 @@ Versionado `MAYOR.MENOR.PARCHE`, empezando en 2.0.0:
 Para publicar una versión: editar `VERSION` y `package.json`, añadir su sección aquí
 (`## X.Y.Z — fecha`) y hacer push a `main`. Los paneles detectan el cambio de `VERSION`.
 
+## 2.10.3 — 2026-12-01
+
+- La wiki pasa a vivir solo en la pestaña **Wiki** de GitHub (https://github.com/tecxion/tecxpanel/wiki); se quita la carpeta `wiki/` del repositorio y los enlaces del README y del manual del panel apuntan allí.
+
 ## 2.10.2 — 2026-12-01
 
 - **Manual de uso del panel** reescrito para la 2.10: nivel de cada apartado (básico / intermedio / avanzado), ruta recomendada para empezar, todas las novedades (versiones y vuelta atrás de apps, comprobación previa al SSL, historial de métricas, `.env` con historial, deshacer en cron, passkeys, aprobación por Telegram, IA/MCP) y problemas frecuentes. Quitada la sección de DNS (desactivada en la interfaz).
