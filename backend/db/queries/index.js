@@ -35,6 +35,7 @@ const panelflags = require('./panelflags');
 const devices    = require('./devices');
 const passkeys   = require('./passkeys');
 const metrics    = require('./metrics');
+const confighistory = require('./confighistory');
 
 // Agrupa sin mutar los módulos origen (Object.assign shallow).
 const queries = Object.assign(
@@ -57,7 +58,8 @@ const queries = Object.assign(
   panelflags,
   devices,
   passkeys,
-  metrics
+  metrics,
+  confighistory
 );
 
 module.exports = queries;

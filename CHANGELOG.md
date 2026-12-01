@@ -8,6 +8,12 @@ Versionado `MAYOR.MENOR.PARCHE`, empezando en 2.0.0:
 Para publicar una versión: editar `VERSION` y `package.json`, añadir su sección aquí
 (`## X.Y.Z — fecha`) y hacer push a `main`. Los paneles detectan el cambio de `VERSION`.
 
+## 2.10.0 — 2026-12-01
+
+- **`.env` de apps con validación e historial**: al guardar se comprueba que cada línea sea `CLAVE=valor` (admite comentarios, `export`, comillas de varias líneas) y no se guarda si hay errores; las claves repetidas salen como aviso. Cada guardado deja la versión anterior en «Versiones anteriores» del editor, con «Ver» (la carga en el editor) y «Restaurar».
+- **Cron con deshacer**: tarjeta «Historial de cambios» en Tareas programadas; cada crear, editar, pausar/activar o borrar se puede deshacer (una tarea borrada se recrea con su id y su log).
+- Restaurar también guarda el estado actual, así que se puede deshacer lo deshecho. Historial cifrado en la tabla `config_history` (30 cambios por recurso); el del `.env` se borra al eliminar la app.
+
 ## 2.9.0 — 2026-12-01
 
 - **Historial de métricas**: el panel guarda cada 5 min CPU, RAM y disco (30 días, tabla `metrics`) y cuenta las peticiones de cada sitio/app con dominio leyendo su `access.log` de Nginx (por hora, tabla `site_requests`; empieza a contar desde que arranca el panel). Tarjeta «Historial» en el panel principal con 24 h / 7 días / 30 días, medias y máximos y los sitios con más tráfico. Ruta `GET /api/system/metrics`.

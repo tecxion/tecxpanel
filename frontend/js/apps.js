@@ -164,6 +164,11 @@ async function openEnvEditor(id, name) {
         <div style="font-size:11px;color:var(--text-muted);margin-bottom:6px;font-family:var(--mono)">${esc(r.path)}${r.exists ? '' : ' <span style="color:var(--amber)">(no existe, se creará al guardar)</span>'}</div>
         <textarea id="app-env-content" style="width:100%;height:340px;font-family:var(--mono);font-size:12px;padding:10px;background:var(--bg-app);border:1px solid var(--border);border-radius:var(--radius-sm);resize:vertical" spellcheck="false">${esc(r.content || '')}</textarea>
         <div style="font-size:11px;color:var(--text-muted);margin-top:6px">Se guarda con permisos <code>600</code>. Reinicia la app para que los cambios surtan efecto.</div>
+        <pre id="app-env-msg" style="display:none;white-space:pre-wrap;font-size:12px;margin:8px 0 0;padding:8px 10px;border-radius:var(--radius-sm);border:1px solid var(--border)"></pre>
+        <details style="margin-top:10px" ontoggle="if(this.open) loadEnvHistory(${id})">
+          <summary style="cursor:pointer;font-size:12.5px"><i class="ti ti-history"></i> Versiones anteriores</summary>
+          <div id="app-env-history" style="margin-top:6px"></div>
+        </details>
       </div>
       <div class="modal-footer">
         <button class="btn" onclick="document.getElementById('app-env-modal').classList.remove('open')">Cancelar</button>
@@ -179,13 +184,53 @@ async function saveEnvEditor(id, evt) {
   if (btn) { btn.disabled = true; btn.style.opacity = '0.6'; }
   try {
     const r = await req('PUT', `/apps/${id}/env`, { content });
-    if (r?.success) {
+    const msg = document.getElementById('app-env-msg');
+    if (r?.success && r.warnings?.length) {
+      // Guardado, pero con avisos: se dejan a la vista en vez de cerrar.
+      msg.style.display = ''; msg.style.color = 'var(--amber)';
+      msg.textContent = 'Guardado con avisos:\n' + r.warnings.join('\n');
+      toast('Guardado (revisa los avisos)', 'success');
+    } else if (r?.success) {
       toast(`Guardado (${r.bytes} bytes)`, 'success');
       document.getElementById('app-env-modal').classList.remove('open');
-    } else toast(r?.error || 'Error al guardar', 'error');
+    } else {
+      msg.style.display = ''; msg.style.color = 'var(--red)';
+      msg.textContent = r?.error || 'Error al guardar';
+    }
   } finally {
     if (btn) { btn.disabled = false; btn.style.opacity = ''; }
   }
+}
+
+// loadEnvHistory: versiones anteriores del .env con «Ver» y «Restaurar».
+async function loadEnvHistory(id) {
+  const box = document.getElementById('app-env-history');
+  const r = await req('GET', `/apps/${id}/env/history`);
+  const list = r?.history || [];
+  box.innerHTML = list.length ? list.map((h) => `
+    <div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--border);font-size:12.5px">
+      <div style="flex:1">${esc(new Date(h.created_at + 'Z').toLocaleString())} · <span style="color:var(--text-muted)">${esc(h.label)} (${esc(h.username)})</span></div>
+      <button class="btn btn-sm" onclick="viewEnvVersion(${id},${h.id})">Ver</button>
+      <button class="btn btn-sm" onclick="restoreEnvVersion(${id},${h.id})"><i class="ti ti-arrow-back-up"></i> Restaurar</button>
+    </div>`).join('')
+    : '<div style="font-size:12px;color:var(--text-muted)">Sin cambios guardados todavía.</div>';
+}
+
+// viewEnvVersion: carga esa versión en el editor (sin guardar) para revisarla.
+async function viewEnvVersion(id, hid) {
+  const r = await req('GET', `/apps/${id}/env/history/${hid}`);
+  if (!r?.success && r?.error) { toast(r.error, 'error'); return; }
+  document.getElementById('app-env-content').value = r.content || '';
+  toast(r.exists ? 'Versión cargada en el editor: pulsa Guardar para aplicarla.' : 'En esa versión el .env no existía.', 'info');
+}
+
+async function restoreEnvVersion(id, hid) {
+  if (!confirm('¿Restaurar esta versión del .env? La actual se guarda en el historial.')) return;
+  const r = await req('POST', `/apps/${id}/env/history/${hid}/restore`);
+  if (!r?.success) { toast(r?.error || 'No se pudo restaurar', 'error'); return; }
+  document.getElementById('app-env-content').value = r.content || '';
+  toast('.env restaurado. Reinicia la app para aplicarlo.', 'success');
+  loadEnvHistory(id);
 }
 
 // updateAppPathPreview: muestra una vista previa de la ruta donde se creará la app.
@@ -640,5 +685,5 @@ Object.assign(window, {
   triggerGitPull, updateAppPathPreview, viewAppLogs,
   // v2
   openEditAppModal, saveAppEdit, openEnvEditor, saveEnvEditor, rebuildAppProxy, appAccessUrl,
-  loadAppReleases, rollbackApp,
+  loadAppReleases, rollbackApp, loadEnvHistory, viewEnvVersion, restoreEnvVersion,
 });

@@ -24,6 +24,7 @@ const { sanitizeRepoUrl } = require('../lib/dockerDeploy');
 const { detect } = require('../lib/apps/detect');
 const { preflight, preflightOk } = require('../lib/apps/preflight');
 const releases = require('../lib/apps/release');
+const history = require('../lib/confighistory');
 
 const router = express.Router();
 
@@ -585,11 +586,47 @@ router.put('/:id/env', wrap(async (req, res) => {
   if (!fs.existsSync(appRow.path)) return fail(res, 400, 'La carpeta de la app ya no existe');
   const content = typeof req.body?.content === 'string' ? req.body.content : '';
   if (content.length > 256 * 1024) return fail(res, 400, 'El .env es demasiado grande (máx 256 KB)');
+  const { errors, warnings } = history.validateEnv(content);
+  if (errors.length) return fail(res, 400, 'El .env tiene errores (no se ha guardado):\n' + errors.slice(0, 8).join('\n'));
+  writeEnv(appRow, content, req.user.username, 'Antes de guardar');
+  audit(req.user.username, clientIp(req), 'app.env', appRow.name);
+  ok(res, { success: true, path: path.join(appRow.path, '.env'), bytes: Buffer.byteLength(content), warnings });
+}));
+
+// Escribe el .env (600) guardando antes el contenido anterior en el historial.
+function writeEnv(appRow, content, username, label) {
   const envPath = path.join(appRow.path, '.env');
+  const prev = fs.existsSync(envPath) ? fs.readFileSync(envPath, 'utf8') : null;
+  if (prev !== content) history.record('env', appRow.id, { content: prev }, username, label);
+  if (content === null) { fs.rmSync(envPath, { force: true }); return; }
   fs.writeFileSync(envPath, content, { mode: 0o600 });
   try { fs.chmodSync(envPath, 0o600); } catch (_) {}
-  audit(req.user.username, clientIp(req), 'app.env', appRow.name);
-  ok(res, { success: true, path: envPath, bytes: Buffer.byteLength(content) });
+}
+
+// GET /api/apps/:id/env/history — versiones anteriores del .env (sin el contenido).
+router.get('/:id/env/history', wrap(async (req, res) => {
+  const appRow = queries.getApp.get(+req.params.id);
+  if (!appRow) return fail(res, 404, 'App no encontrada');
+  ok(res, { history: history.list('env', appRow.id) });
+}));
+
+// GET /api/apps/:id/env/history/:hid — contenido de una versión, para verla antes de restaurar.
+router.get('/:id/env/history/:hid', wrap(async (req, res) => {
+  const appRow = queries.getApp.get(+req.params.id);
+  const h = appRow && history.load(req.params.hid, 'env');
+  if (!h || h.row.target !== String(appRow.id)) return fail(res, 404, 'Versión no encontrada');
+  ok(res, { content: h.data.content, exists: h.data.content !== null });
+}));
+
+// POST /api/apps/:id/env/history/:hid/restore — vuelve a esa versión (la actual queda en el historial).
+router.post('/:id/env/history/:hid/restore', wrap(async (req, res) => {
+  const appRow = queries.getApp.get(+req.params.id);
+  const h = appRow && history.load(req.params.hid, 'env');
+  if (!h || h.row.target !== String(appRow.id)) return fail(res, 404, 'Versión no encontrada');
+  if (!fs.existsSync(appRow.path)) return fail(res, 400, 'La carpeta de la app ya no existe');
+  writeEnv(appRow, h.data.content, req.user.username, 'Antes de restaurar');
+  audit(req.user.username, clientIp(req), 'app.env.restore', appRow.name);
+  ok(res, { success: true, content: h.data.content || '' });
 }));
 
 // POST /api/apps/:id/rebuild-proxy — Regenera el vhost nginx del proxy.
@@ -623,6 +660,7 @@ router.post('/:id/:action', wrap(async (req, res) => {
     // Borrado recursivo de la carpeta de la app (no deja nada)
     removeAppDir(appRow.path);
     removeAppDir(releases.releasesDir(appRow.path));
+    queries.deleteConfigHistoryTarget.run('env', String(appRow.id)); // versiones del .env (secretos)
     queries.deleteApp.run(appRow.id);
   } else if (action === 'start') {
     if (!fs.existsSync(appRow.path)) return fail(res, 400, 'La carpeta de la app ya no existe');

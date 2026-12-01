@@ -94,6 +94,30 @@ async function loadCron() {
   window._cronJobs = cronJobs;
   cronUpdateMetrics();
   cronFilterJobs();
+  cronLoadHistory();
+}
+
+// cronLoadHistory: últimos cambios (crear, editar, pausar, borrar) con botón para deshacerlos.
+async function cronLoadHistory() {
+  const box = document.getElementById('cron-history');
+  if (!box) return;
+  const data = await req('GET', '/cron/history');
+  const list = (data?.history || []).slice(0, 15);
+  box.innerHTML = list.length ? list.map((h) => `
+    <div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border);font-size:12.5px">
+      <div style="flex:1;min-width:0">${esc(h.label)}<div style="color:var(--text-muted);font-size:11.5px">${esc(new Date(h.created_at + 'Z').toLocaleString())} · ${esc(h.username)}</div></div>
+      <button class="btn btn-sm" onclick="cronUndo(${h.id})"><i class="ti ti-arrow-back-up"></i> Deshacer</button>
+    </div>`).join('')
+    : '<div style="font-size:12px;color:var(--text-muted)">Aún no hay cambios. Cada vez que crees, edites, pauses o borres una tarea podrás deshacerlo aquí.</div>';
+}
+
+// cronUndo: deja la tarea como estaba antes de ese cambio (el estado actual también se guarda).
+async function cronUndo(hid) {
+  if (!confirm('¿Deshacer este cambio? La tarea volverá a como estaba justo antes.')) return;
+  const response = await req('POST', '/cron/history/' + hid + '/restore');
+  if (response?.error) { toast(response.error, 'error'); return; }
+  toast('Cambio deshecho', 'success');
+  loadCron();
 }
 
 async function cronSave() {
@@ -181,5 +205,5 @@ async function cronRunNow(id) {
 }
 
 Object.assign(window, {
-  cronCloseLog, cronCloseRun, cronDelete, cronEdit, cronFilterJobs, cronPresetChange, cronResetForm, cronRunNow, cronSave, cronScheduleFromForm, cronStartNew, cronToggle, cronViewLog, loadCron,
+  cronCloseLog, cronCloseRun, cronDelete, cronEdit, cronFilterJobs, cronPresetChange, cronResetForm, cronRunNow, cronSave, cronScheduleFromForm, cronStartNew, cronToggle, cronViewLog, loadCron, cronLoadHistory, cronUndo,
 });

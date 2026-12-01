@@ -15,6 +15,7 @@ const { ok, fail, clientIp, run, runSafe, wrap } = require('../lib/helpers');
 const { queries, audit } = require('../database');
 const C = require('../lib/cron');
 const { streamStart, streamEnd } = require('../lib/common/streaming');
+const history = require('../lib/confighistory');
 
 const router = express.Router();
 
@@ -60,6 +61,12 @@ function serializeJob(job) {
   return { ...job, log_exists: !!stat, log_size: stat?.size || 0, log_updated_at: stat?.mtime?.toISOString() || null };
 }
 
+// Guarda en el historial el estado de la tarea ANTES de un cambio. Una tarea que aún no
+// existe (crear) se guarda como { deleted: true } para que deshacer la borre.
+function remember(req, before, id, label) {
+  history.record('cron', id, before || { deleted: true, id }, req.user?.username, label);
+}
+
 function restoreCronRow(row) {
   queries.insertCronJobWithId.run({ id: row.id, name: row.name, command: row.command, minute: row.minute, hour: row.hour, dom: row.dom, month: row.month, dow: row.dow, enabled: row.enabled, created_at: row.created_at });
 }
@@ -72,6 +79,7 @@ router.post('/', wrap(async (req, res) => {
   const { name, command, minute, hour, dom, month, dow, enabled = 1 } = req.body;
   const info = queries.insertCronJob.run({ name: name.trim(), command, minute, hour, dom, month, dow, enabled: enabled ? 1 : 0 });
   try { await rewriteCrontab(); } catch (error) { queries.deleteCronJob.run(info.lastInsertRowid); throw error; }
+  remember(req, null, info.lastInsertRowid, `Antes de crear «${name.trim()}»`);
   audit(req.user?.username || 'system', clientIp(req), 'cron.create', name.trim());
   ok(res, { id: info.lastInsertRowid });
 }));
@@ -84,6 +92,7 @@ router.put('/:id', wrap(async (req, res) => {
   const { name, command, minute, hour, dom, month, dow, enabled = row.enabled } = req.body;
   queries.updateCronJob.run({ id: row.id, name: name.trim(), command, minute, hour, dom, month, dow, enabled: enabled ? 1 : 0 });
   try { await rewriteCrontab(); } catch (error) { queries.updateCronJob.run(row); throw error; }
+  remember(req, row, row.id, `Antes de editar «${row.name}»`);
   audit(req.user?.username || 'system', clientIp(req), 'cron.update', name.trim());
   ok(res);
 }));
@@ -93,6 +102,7 @@ router.post('/:id/toggle', wrap(async (req, res) => {
   if (!row) return fail(res, 404, 'Tarea no encontrada');
   queries.setCronJobEnabled.run({ id: row.id, enabled: row.enabled ? 0 : 1 });
   try { await rewriteCrontab(); } catch (error) { queries.setCronJobEnabled.run({ id: row.id, enabled: row.enabled }); throw error; }
+  remember(req, row, row.id, `Antes de ${row.enabled ? 'pausar' : 'activar'} «${row.name}»`);
   audit(req.user?.username || 'system', clientIp(req), 'cron.toggle', `${row.name} -> ${row.enabled ? 'off' : 'on'}`);
   ok(res, { enabled: row.enabled ? 0 : 1 });
 }));
@@ -102,11 +112,39 @@ router.delete('/:id', wrap(async (req, res) => {
   if (!row) return fail(res, 404, 'Tarea no encontrada');
   queries.deleteCronJob.run(row.id);
   try { await rewriteCrontab(); } catch (error) { restoreCronRow(row); throw error; }
+  remember(req, row, row.id, `Antes de borrar «${row.name}»`);
   // Borra el log de la tarea (path jail dentro de CRON_LOG_DIR).
   const log = C.cronLogPath(row.id);
   if (log.startsWith(C.CRON_LOG_DIR + '/') && fs.existsSync(log)) { try { fs.unlinkSync(log); } catch (_) {} }
   audit(req.user?.username || 'system', clientIp(req), 'cron.delete', row.name);
   ok(res);
+}));
+
+// GET /api/cron/history — últimos cambios de todas las tareas (también de las borradas).
+router.get('/history', (req, res) => ok(res, { history: history.list('cron') }));
+
+// POST /api/cron/history/:hid/restore — deja la tarea como estaba antes de ese cambio
+// (la recrea si se borró, la borra si se creó). El estado actual queda en el historial.
+router.post('/history/:hid/restore', wrap(async (req, res) => {
+  const h = history.load(req.params.hid, 'cron');
+  if (!h || String(h.data.id) !== h.row.target) return fail(res, 404, 'Cambio no encontrado');
+  const snap = h.data;
+  if (!snap.deleted) { const err = validateBody(snap); if (err) return fail(res, 400, err); }
+  const cur = queries.getCronJob.get(+snap.id) || null;
+  if (snap.deleted && !cur) return ok(res, { success: true }); // ya está como se pedía
+  if (snap.deleted) queries.deleteCronJob.run(cur.id);
+  else if (cur) queries.updateCronJob.run(snap);
+  else restoreCronRow(snap);
+  try { await rewriteCrontab(); } catch (error) {
+    if (!cur) queries.deleteCronJob.run(snap.id);
+    else if (snap.deleted) restoreCronRow(cur);
+    else queries.updateCronJob.run(cur);
+    throw error;
+  }
+  const name = (cur || snap).name || `#${snap.id}`;
+  remember(req, cur, snap.id, `Antes de deshacer en «${name}»`);
+  audit(req.user?.username || 'system', clientIp(req), 'cron.restore', `${name} (${h.row.label})`);
+  ok(res, { success: true });
 }));
 
 router.post('/:id/run', wrap(async (req, res) => {
