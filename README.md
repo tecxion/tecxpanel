@@ -20,6 +20,8 @@
 
 Está desarrollado como una **SPA (Single Page Application)** modular en el frontend y un backend rápido en **Node.js** con base de datos **SQLite**.
 
+> 📚 **¿Primera vez con un servidor?** La **[Wiki](wiki/Home.md)** explica paso a paso, para cualquier nivel, cómo instalar el panel, publicar tu primera web con HTTPS y usar cada sección.
+
 ---
 
 ## 🖼️ Vista previa
