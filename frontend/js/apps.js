@@ -569,6 +569,37 @@ function openGitInfoModal(id, name, repo, branch, secret) {
   document.getElementById('git-pull-log').textContent = '';
 
   openModal('modal-git-info');
+  loadAppReleases();
+}
+
+const RELEASE_KIND = { guardada: 'Guardada antes de actualizar', fallida: 'Actualización que falló', descartada: 'Versión que se dejó al volver atrás' };
+
+// loadAppReleases: lista las versiones guardadas de la app abierta en el modal Git.
+async function loadAppReleases() {
+  const box = document.getElementById('git-releases');
+  const r = await req('GET', `/apps/${gitInfoAppId}/releases`);
+  const list = r?.releases || [];
+  box.innerHTML = list.length ? list.map((v) => `
+    <div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border)">
+      <div style="flex:1;min-width:0">
+        <div style="font-size:12.5px">${esc(new Date(v.date).toLocaleString())} · <span style="color:var(--text-muted)">${esc(RELEASE_KIND[v.kind] || v.kind)}</span></div>
+        <div style="font-family:var(--mono);font-size:11.5px;color:var(--text-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(v.commit || '—')}</div>
+      </div>
+      <button class="btn btn-sm" onclick="rollbackApp('${esc(v.name)}', event)"><i class="ti ti-arrow-back-up"></i> Volver a esta</button>
+    </div>`).join('')
+    : '<div style="font-size:12px;color:var(--text-muted)">Aún no hay versiones guardadas: se crean al actualizar desde Git.</div>';
+}
+
+// rollbackApp: activa una versión guardada (la actual queda guardada como «descartada»).
+async function rollbackApp(name, evt) {
+  if (!confirm('¿Volver a esta versión? La actual se guarda y puedes volver a ella después.')) return;
+  const btn = evt?.currentTarget; if (btn) btn.disabled = true;
+  const r = await req('POST', `/apps/${gitInfoAppId}/rollback`, { release: name });
+  if (btn) btn.disabled = false;
+  if (r?.success) toast('Versión restaurada. ' + (r.output || ''), 'success');
+  else toast(r?.error || 'No se pudo cambiar de versión', 'error');
+  loadAppReleases();
+  loadApps();
 }
 
 // copyWebhookUrl: copia la URL del webhook al portapapeles.
@@ -599,6 +630,7 @@ async function triggerGitPull() {
   }
   log.scrollTop = log.scrollHeight;
   loadApps();
+  loadAppReleases();
 }
 
 Object.assign(window, {
@@ -608,4 +640,5 @@ Object.assign(window, {
   triggerGitPull, updateAppPathPreview, viewAppLogs,
   // v2
   openEditAppModal, saveAppEdit, openEnvEditor, saveEnvEditor, rebuildAppProxy, appAccessUrl,
+  loadAppReleases, rollbackApp,
 });

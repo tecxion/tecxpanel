@@ -19,6 +19,7 @@ const path = require('path');
 const { gitEnv } = require('../lib/deploy');
 const deploy = require('../lib/deploy/engine');
 const { decryptSecret } = require('../lib/crypto');
+const releases = require('../lib/apps/release');
 
 const router = express.Router();
 
@@ -34,56 +35,60 @@ async function executeDeployment(appRow) {
   audit('system', '127.0.0.1', 'app.webhook.deploy.start', `${appRow.name} (rama: ${branch})`);
 
   try {
-    // 1. Git fetch and reset hard
-    console.log(`[webhook] [${appRow.name}] git fetch & reset...`);
-    const gitFetch = await runSafe('git', ['fetch', '--all'], { cwd, env: gitEnv(decryptSecret(appRow.git_token)) });
-    if (!gitFetch.ok) throw new Error(`git fetch falló: ${gitFetch.stderr}`);
+    // Copia de la versión actual; si fetch/install/build fallan se vuelve a ella sola
+    // (la app sigue sirviendo la versión vieja hasta el reload final).
+    await releases.withRollback(cwd, async () => {
+      // 1. Git fetch and reset hard
+      console.log(`[webhook] [${appRow.name}] git fetch & reset...`);
+      const gitFetch = await runSafe('git', ['fetch', '--all'], { cwd, env: gitEnv(decryptSecret(appRow.git_token)) });
+      if (!gitFetch.ok) throw new Error(`git fetch falló: ${gitFetch.stderr}`);
 
-    const gitReset = await runSafe('git', ['reset', '--hard', `origin/${branch}`], { cwd });
-    if (!gitReset.ok) throw new Error(`git reset falló: ${gitReset.stderr}`);
+      const gitReset = await runSafe('git', ['reset', '--hard', `origin/${branch}`], { cwd });
+      if (!gitReset.ok) throw new Error(`git reset falló: ${gitReset.stderr}`);
 
-    // Redetect project details
-    const pkgPath = path.join(cwd, 'package.json');
-    let installCmd = '';
-    let buildCmd = '';
+      // Redetect project details
+      const pkgPath = path.join(cwd, 'package.json');
+      let installCmd = '';
+      let buildCmd = '';
 
-    if (fs.existsSync(pkgPath)) {
-      let pkg = {};
-      try { pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8')); } catch (_) {}
-      const scripts = pkg.scripts || {};
+      if (fs.existsSync(pkgPath)) {
+        let pkg = {};
+        try { pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8')); } catch (_) {}
+        const scripts = pkg.scripts || {};
 
-      let mgr = 'npm';
-      if (fs.existsSync(path.join(cwd, 'pnpm-lock.yaml'))) mgr = 'pnpm';
-      else if (fs.existsSync(path.join(cwd, 'yarn.lock'))) mgr = 'yarn';
+        let mgr = 'npm';
+        if (fs.existsSync(path.join(cwd, 'pnpm-lock.yaml'))) mgr = 'pnpm';
+        else if (fs.existsSync(path.join(cwd, 'yarn.lock'))) mgr = 'yarn';
 
-      // Always include devDependencies as requested by user
-      installCmd = mgr === 'npm' ? 'npm install --include=dev --also=dev'
-        : mgr === 'yarn' ? 'yarn install --production=false'
-        : 'pnpm install --prod=false';
+        // Always include devDependencies as requested by user
+        installCmd = mgr === 'npm' ? 'npm install --include=dev --also=dev'
+          : mgr === 'yarn' ? 'yarn install --production=false'
+          : 'pnpm install --prod=false';
 
-      if (scripts.build) {
-        buildCmd = mgr === 'npm' ? 'npm run build' : `${mgr} run build`;
+        if (scripts.build) {
+          buildCmd = mgr === 'npm' ? 'npm run build' : `${mgr} run build`;
+        }
+      } else if (fs.existsSync(path.join(cwd, 'requirements.txt'))) {
+        installCmd = 'pip3 install -r requirements.txt';
       }
-    } else if (fs.existsSync(path.join(cwd, 'requirements.txt'))) {
-      installCmd = 'pip3 install -r requirements.txt';
-    }
 
-    // 2. Install dependencies
-    if (installCmd) {
-      console.log(`[webhook] [${appRow.name}] Ejecutando: ${installCmd}`);
-      const env = { ...process.env, NODE_ENV: 'development' };
-      const installRes = await runSafe('bash', ['-lc', installCmd], { cwd, env, timeout: 300_000 });
-      if (!installRes.ok) throw new Error(`Instalación de dependencias falló: ${installRes.stderr}`);
-    }
+      // 2. Install dependencies
+      if (installCmd) {
+        console.log(`[webhook] [${appRow.name}] Ejecutando: ${installCmd}`);
+        const env = { ...process.env, NODE_ENV: 'development' };
+        const installRes = await runSafe('bash', ['-lc', installCmd], { cwd, env, timeout: 300_000 });
+        if (!installRes.ok) throw new Error(`Instalación de dependencias falló: ${installRes.stderr}`);
+      }
 
-    // 3. Build
-    if (buildCmd) {
-      console.log(`[webhook] [${appRow.name}] Ejecutando: ${buildCmd}`);
-      const env = { ...process.env };
-      if (appRow.port) env.PORT = String(appRow.port);
-      const buildRes = await runSafe('bash', ['-lc', buildCmd], { cwd, env, timeout: 300_000 });
-      if (!buildRes.ok) throw new Error(`Build falló: ${buildRes.stderr}`);
-    }
+      // 3. Build
+      if (buildCmd) {
+        console.log(`[webhook] [${appRow.name}] Ejecutando: ${buildCmd}`);
+        const env = { ...process.env };
+        if (appRow.port) env.PORT = String(appRow.port);
+        const buildRes = await runSafe('bash', ['-lc', buildCmd], { cwd, env, timeout: 300_000 });
+        if (!buildRes.ok) throw new Error(`Build falló: ${buildRes.stderr}`);
+      }
+    });
 
     // 4. Reload PM2
     console.log(`[webhook] [${appRow.name}] Recargando en PM2: ${pm2Name}`);
@@ -98,7 +103,7 @@ async function executeDeployment(appRow) {
     console.log(`[webhook] Auto-despliegue exitoso para ${appRow.name}`);
   } catch (err) {
     console.error(`[webhook] Error en auto-despliegue para ${appRow.name}:`, err.message);
-    audit('system', '127.0.0.1', 'app.webhook.deploy.error', `${appRow.name}: ${err.message}`);
+    audit('system', '127.0.0.1', 'app.webhook.deploy.error', `${appRow.name}: ${err.message}${err.restored ? ' (vuelta a la versión anterior)' : ''}`);
   }
 }
 

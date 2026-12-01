@@ -346,6 +346,14 @@
         <pre id="git-pull-log"
           style="background:#0c0e12;color:#d4d4d4;font-family:var(--mono);font-size:12px;line-height:1.5;padding:14px;border-radius:var(--radius);height:240px;overflow:auto;white-space:pre-wrap;word-break:break-word;margin:0;border:1px solid var(--border)"></pre>
       </div>
+
+      <div class="form-group mt-2">
+        <label><i class="ti ti-history"></i> Versiones anteriores</label>
+        <div style="font-size:11px;color:var(--text-muted);margin-bottom:6px">Antes de cada actualización se guarda la
+          versión actual. Si la actualización falla se vuelve sola; aquí puedes volver a cualquiera al instante (sin
+          reinstalar ni compilar). Se conserva tu .env.</div>
+        <div id="git-releases"></div>
+      </div>
     </div>
     <div class="modal-footer">
       <button class="btn" onclick="closeModal('modal-git-info')"><i class="ti ti-x"></i> Cerrar</button>

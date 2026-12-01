@@ -83,7 +83,7 @@ Está desarrollado como una **SPA (Single Page Application)** modular en el fron
 
 ---
 
-## 🆕 Novedades 2.1 → 2.7
+## 🆕 Novedades 2.1 → 2.8
 
 Resumen de lo añadido tras la v2.0 (detalle completo en [`CHANGELOG.md`](CHANGELOG.md)):
 
@@ -96,6 +96,7 @@ Resumen de lo añadido tras la v2.0 (detalle completo en [`CHANGELOG.md`](CHANGE
 | **2.5** | **Aprobación de inicios de sesión por Telegram** con botones Aprobar / Denegar. |
 | **2.6** | **Passkeys (WebAuthn)**: entrar con huella, Face ID, PIN o llave de seguridad, sin contraseña ni 2FA. En 2.6.2 vuelve la zona para arrastrar el ZIP. |
 | **2.7** | **Comprobación previa al SSL** (DNS, AAAA, Cloudflare y puerto 80) para no quemar los intentos de Let's Encrypt. |
+| **2.8** | **Versiones de apps y vuelta atrás**: antes de cada actualización desde Git (botón o webhook) se guarda la versión actual; si falla, la app vuelve sola a ella, y desde la ventana Git se vuelve a cualquiera de las últimas al instante. |
 
 La versión instalada se ve en **Ajustes → Acerca de**; el panel avisa cuando hay una nueva.
 

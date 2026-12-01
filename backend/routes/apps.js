@@ -23,6 +23,7 @@ const { encryptSecret, decryptSecret } = require('../lib/crypto');
 const { sanitizeRepoUrl } = require('../lib/dockerDeploy');
 const { detect } = require('../lib/apps/detect');
 const { preflight, preflightOk } = require('../lib/apps/preflight');
+const releases = require('../lib/apps/release');
 
 const router = express.Router();
 
@@ -343,64 +344,99 @@ router.post('/:id/git-pull', wrap(async (req, res) => {
 
   const branch = appRow.git_branch || 'main';
   const lines = [];
+  const stop = (msg) => { throw new Error(msg); };
 
-  // 1. git fetch && git reset --hard
-  lines.push(`$ git fetch --all && git reset --hard origin/${branch}`);
-  const gitFetch = await runSafe('git', ['fetch', '--all'], { cwd, env: gitEnv(decryptSecret(appRow.git_token)) });
-  if (!gitFetch.ok) {
-    return ok(res, { success: false, output: lines.join('\n') + `\n\nError al sincronizar repositorio (fetch):\n${gitFetch.stderr}` });
-  }
-  const gitReset = await runSafe('git', ['reset', '--hard', `origin/${branch}`], { cwd });
-  if (!gitReset.ok) {
-    return ok(res, { success: false, output: lines.join('\n') + `\n\nError al reiniciar código (reset):\n${gitReset.stderr}` });
-  }
-  lines.push(gitReset.stdout || 'Código reiniciado con éxito.');
+  try {
+    await releases.withRollback(cwd, async () => {
+      lines.push('Versión actual guardada: si algo falla se vuelve a ella sola.\n');
+      // 1. git fetch && git reset --hard
+      lines.push(`$ git fetch --all && git reset --hard origin/${branch}`);
+      const gitFetch = await runSafe('git', ['fetch', '--all'], { cwd, env: gitEnv(decryptSecret(appRow.git_token)) });
+      if (!gitFetch.ok) stop(`Error al sincronizar repositorio (fetch):\n${gitFetch.stderr}`);
+      const gitReset = await runSafe('git', ['reset', '--hard', `origin/${branch}`], { cwd });
+      if (!gitReset.ok) stop(`Error al reiniciar código (reset):\n${gitReset.stderr}`);
+      lines.push(gitReset.stdout || 'Código reiniciado con éxito.');
 
-  // Detectar proyecto
-  const det = detectProject(cwd);
+      // Detectar proyecto
+      const det = detectProject(cwd);
 
-  // Preservar el comando de arranque configurado por el usuario (no sobrescribirlo
-  // con la auto-detección); solo refrescamos el tipo por si cambió el proyecto.
-  queries.setAppConfig.run(det.type, appRow.start_cmd || det.startCmd, appRow.id);
+      // Preservar el comando de arranque configurado por el usuario (no sobrescribirlo
+      // con la auto-detección); solo refrescamos el tipo por si cambió el proyecto.
+      queries.setAppConfig.run(det.type, appRow.start_cmd || det.startCmd, appRow.id);
 
-  // 2. Instalar dependencias con devDependencies
-  if (det.installCmd) {
-    lines.push(`\n$ ${det.installCmd}`);
-    const env = { ...process.env, NODE_ENV: 'development' };
-    const installRes = await runSafe('bash', ['-lc', det.installCmd], { cwd, env, timeout: 300_000 });
-    lines.push(installRes.stdout || installRes.stderr || 'Dependencias instaladas.');
-    if (!installRes.ok) {
-      return ok(res, { success: false, output: lines.join('\n') + `\n\nError al instalar dependencias.` });
+      // 2. Instalar dependencias con devDependencies
+      if (det.installCmd) {
+        lines.push(`\n$ ${det.installCmd}`);
+        const env = { ...process.env, NODE_ENV: 'development' };
+        const installRes = await runSafe('bash', ['-lc', det.installCmd], { cwd, env, timeout: 300_000 });
+        lines.push(installRes.stdout || installRes.stderr || 'Dependencias instaladas.');
+        if (!installRes.ok) stop('Error al instalar dependencias.');
+      }
+
+      // 3. Build si aplica
+      if (det.buildCmd) {
+        lines.push(`\n$ ${det.buildCmd}`);
+        const env = { ...process.env };
+        if (appRow.port) env.PORT = String(appRow.port);
+        const buildRes = await runSafe('bash', ['-lc', det.buildCmd], { cwd, env, timeout: 300_000 });
+        lines.push(buildRes.stdout || buildRes.stderr || 'Build completado.');
+        if (!buildRes.ok) stop('Error al compilar el proyecto.');
+      }
+    });
+  } catch (e) {
+    if (e.http) throw e;
+    lines.push(`\n✖ ${e.message}`);
+    if (e.restored) {
+      queries.setAppConfig.run(appRow.type, appRow.start_cmd, appRow.id);
+      lines.push('↩ Se ha vuelto a la versión anterior; la app sigue funcionando como antes.');
     }
+    audit(req.user.username, clientIp(req), 'app.git-pull.error', appRow.name);
+    return ok(res, { success: false, output: lines.join('\n') });
   }
 
-  // 3. Build si aplica
-  if (det.buildCmd) {
-    lines.push(`\n$ ${det.buildCmd}`);
-    const env = { ...process.env };
-    if (appRow.port) env.PORT = String(appRow.port);
-    const buildRes = await runSafe('bash', ['-lc', det.buildCmd], { cwd, env, timeout: 300_000 });
-    lines.push(buildRes.stdout || buildRes.stderr || 'Build completado.');
-    if (!buildRes.ok) {
-      return ok(res, { success: false, output: lines.join('\n') + `\n\nError al compilar el proyecto.` });
-    }
-  }
-
-  // 4. PM2 Reload o restart
+  // 4. PM2 Reload o restart (solo tras compilar bien: la versión vieja sigue sirviendo mientras tanto)
   lines.push(`\n$ pm2 reload ${appRow.pm2_name}`);
-  const reloadRes = await runSafe('pm2', ['reload', appRow.pm2_name]);
-  if (!reloadRes.ok) {
-    // Si falla o no está iniciado en PM2, iniciamos/reiniciamos directamente
-    const restartRes = await runSafe('pm2', ['restart', appRow.pm2_name]);
-    lines.push(restartRes.stdout || restartRes.stderr || 'Aplicación reiniciada en PM2.');
-  } else {
-    lines.push(reloadRes.stdout || 'Aplicación recargada con éxito (Zero-Downtime).');
-  }
+  lines.push(await reloadApp(appRow));
 
   queries.setAppStatus.run('running', appRow.id);
   audit(req.user.username, clientIp(req), 'app.git-pull', appRow.name);
 
   ok(res, { success: true, output: lines.join('\n') });
+}));
+
+// Recarga el proceso tras cambiar de versión. Las SPA estáticas no tienen proceso:
+// Nginx sirve la carpeta nueva al momento.
+async function reloadApp(appRow) {
+  if (readDetect(appRow.path).servesStatic) return 'Sitio estático: Nginx ya sirve la versión nueva.';
+  const r = await runSafe('pm2', ['reload', appRow.pm2_name]);
+  if (r.ok) return r.stdout || 'Aplicación recargada con éxito.';
+  // Si falla o no está iniciado en PM2, iniciamos/reiniciamos directamente
+  const r2 = await runSafe('pm2', ['restart', appRow.pm2_name]);
+  return r2.stdout || r2.stderr || 'Aplicación reiniciada en PM2.';
+}
+
+// GET /api/apps/:id/releases — versiones guardadas (la más reciente primero).
+router.get('/:id/releases', wrap(async (req, res) => {
+  const appRow = queries.getApp.get(+req.params.id);
+  if (!appRow) return fail(res, 404, 'App no encontrada');
+  ok(res, { releases: await releases.describeReleases(appRow.path) });
+}));
+
+// POST /api/apps/:id/rollback { release } — vuelve a una versión guardada al instante
+// (sin reinstalar ni compilar). La versión activa se guarda como «descartada».
+router.post('/:id/rollback', wrap(async (req, res) => {
+  const appRow = queries.getApp.get(+req.params.id);
+  if (!appRow) return fail(res, 404, 'App no encontrada');
+  const name = String(req.body?.release || '');
+  if (!releases.isReleaseName(name)) return fail(res, 400, 'Versión inválida');
+  if (!fs.existsSync(appRow.path)) return fail(res, 400, 'La carpeta de la app ya no existe');
+  const output = await releases.exclusive(appRow.path, async () => {
+    releases.activate(appRow.path, name, 'descartada');
+    return reloadApp(appRow);
+  });
+  queries.setAppStatus.run('running', appRow.id);
+  audit(req.user.username, clientIp(req), 'app.rollback', `${appRow.name} → ${name}`);
+  ok(res, { success: true, output });
 }));
 
 // POST /api/apps/:id/deploy — DESPLIEGUE DE UNA PASADA (streaming).
@@ -586,6 +622,7 @@ router.post('/:id/:action', wrap(async (req, res) => {
     if (appRow.port) await runSafe('ufw', ['delete', 'allow', `${appRow.port}/tcp`]);
     // Borrado recursivo de la carpeta de la app (no deja nada)
     removeAppDir(appRow.path);
+    removeAppDir(releases.releasesDir(appRow.path));
     queries.deleteApp.run(appRow.id);
   } else if (action === 'start') {
     if (!fs.existsSync(appRow.path)) return fail(res, 400, 'La carpeta de la app ya no existe');

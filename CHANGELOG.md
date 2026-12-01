@@ -8,6 +8,10 @@ Versionado `MAYOR.MENOR.PARCHE`, empezando en 2.0.0:
 Para publicar una versión: editar `VERSION` y `package.json`, añadir su sección aquí
 (`## X.Y.Z — fecha`) y hacer push a `main`. Los paneles detectan el cambio de `VERSION`.
 
+## 2.8.0 — 2026-12-01
+
+- **Versiones de apps y vuelta atrás instantánea**: antes de cada actualización desde Git (botón «Sincronizar y desplegar» o webhook) se copia la versión actual a `<base>/.txpl-releases/<app>/`. La app sigue sirviendo la versión vieja mientras se instala y compila; si algo falla se vuelve sola a la copia y no queda rota. En la ventana Git de la app, «Versiones anteriores» permite volver a cualquiera al instante (sin reinstalar ni compilar); la versión que se deja también se guarda y el `.env` se conserva. Se guardan las 4 últimas; un despliegue a la vez por app.
+
 ## 2.7.0 — 2026-12-01
 
 - **Comprobación previa al SSL**: antes de llamar a Certbot (botón de SSL, sitios, catálogo, correo, Docker y phpMyAdmin/Adminer) se comprueba que el dominio y `www` resuelven a la IP del servidor, que no hay un AAAA ajeno (Let's Encrypt lo prefiere al A), que no pasa por el proxy de Cloudflare y que UFW permite el puerto 80. Si algo falla se explica qué corregir y no se pide el certificado, así no se gasta ninguno de los 5 intentos por hora de Let's Encrypt.
