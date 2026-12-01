@@ -46,7 +46,7 @@ Está desarrollado como una **SPA (Single Page Application)** modular en el fron
 - 🎨 **Tema Claro/Oscuro**: Interfaz adaptable al tema del sistema o elegible manualmente en Ajustes. Preferencia guardada y respuesta anti-flash al cargar.
 - 🔍 **Búsqueda Global (Ctrl+K / Cmd+K)**: Palette de comandos integrada con 19 secciones de navegación, acciones de creación rápida y búsqueda de recursos (sitios, apps, bases de datos, contenedores) con caché inteligente.
 - 📱 **Diseño Responsive Móvil**: Interface completa funcional en smartphones y tablets con sidebar off-canvas, navegación adaptada y grids responsivos para gestionar tu VPS desde cualquier dispositivo.
-- 🌐 **Sitios y apps** (sección unificada): Sitios estáticos HTML, PHP (con selector de versiones PHP-FPM) y, en la misma pantalla, despliegue y gestión de aplicaciones **Node.js, Python, React y TypeScript**.
+- 🌐 **Sitios y apps** (sección unificada, con dos botones: **Nuevo sitio web** / **Nueva app**): sitios **HTML**, **PHP** (selector de versión PHP-FPM, avisa si la versión no está parcheada), **React/Vue/Vite** (build compilado) y **Proxy** a un puerto local; en la misma pantalla, despliegue y gestión de aplicaciones **Node.js, Python, React y TypeScript**. El código llega por **ZIP** (arrastrar y soltar), **archivos o carpeta sueltos** o **GitHub** (público o privado con token cifrado), con webhook de auto-deploy también para sitios.
 - 📦 **Asistente de despliegue de una pasada**: al elegir Node/React/Python se abre un asistente que hace todo seguido y en streaming (subir → detectar → *preflight* → instalar → compilar → arrancar → proxy) con **rollback** si algo falla, y **redespliegue en un clic** sobre el código actual. Arranca con **PM2** o sirve el build estático por **Nginx** según el proyecto. Soporta carga en `.zip`/`.tar.gz` o **clonado desde Git con auto-deploy por webhook**, y gestión de archivos `.env`. En **Python** aísla cada app en su propio **virtualenv (`.venv`)** y distingue **servicio web** (con puerto y proxy) de **worker/bot** (sin puerto, p. ej. un bot de Telegram), con comando de arranque editable.
 - 🎁 **Catálogo de aplicaciones**: Instala WordPress, Ghost, Nextcloud, Vaultwarden y Uptime Kuma con un clic, en Docker, nativo (PHP-FPM) o PM2 según prefieras, con dominio + SSL opcionales y base de datos gestionada.
 - 🐘 **Bases de Datos**: Creación instantánea de bases de datos MySQL (MariaDB) y PostgreSQL. Autogeneración de contraseñas seguras cifradas en reposo (AES-256-GCM).
@@ -64,7 +64,11 @@ Está desarrollado como una **SPA (Single Page Application)** modular en el fron
 - ⚡ **Plugins del Servidor**: Instalador no interactivo de dependencias críticas: **Docker**, **phpMyAdmin** (puerto 8081), **Adminer** (puerto 8082, gestiona MySQL y PostgreSQL), **Redis**, **Fail2Ban**, **Composer** y **Certbot**.
 - 🐳 **Contenedores Docker**: Gestión completa de Docker sin usar la CLI: lista, arranca, detén, reinicia y elimina contenedores, y consulta sus **logs** en vivo. Despliega aplicaciones desde repositorios privados o públicos de GitHub con **re-despliegue automático en 1 clic** ("Actualizar desde Git") que guarda la configuración y el **token cifrado en reposo (AES-256-GCM)** en SQLite, descargando los últimos cambios y reconstruyendo el contenedor sin pedir credenciales. Permite crear contenedores desde imágenes del registro o compilando un Dockerfile/plantillas integradas (Node, Python, PHP, Estático), con mapeo de puertos, variables de entorno, **volúmenes persistentes** y proxy Nginx + SSL opcional por dominio. Incluye editor de **Dockerfile** y de **docker-compose** con despliegue en un clic.
 - 🔗 **Workflows (n8n)**: Integración nativa de **n8n** para automatización de flujos. Instala n8n como contenedor Docker (volumen persistente y proxy Nginx opcional) desde el propio panel, con **barra de progreso de descarga en vivo**. Conecta tu API key (cifrada en reposo) y gestiona tus workflows sin salir de TecXPaneL: lístalos, actívalos/desactívalos, consulta las ejecuciones recientes y abre el editor de n8n con un clic.
-- 🔔 **Notificaciones**: Avisos por **Telegram** (tu propio bot, sin desplegar nada) y **email (SMTP)** cuando algo va mal: disco por encima del umbral, servicio o contenedor caído (con aviso de recuperación y anti-flapping) y eventos de seguridad (bloqueo por fuerza bruta, login desde IP nueva). Credenciales cifradas en reposo y botón de prueba por canal.
+- 🔔 **Notificaciones**: Avisos por **Telegram** (tu propio bot) y **email (SMTP)** cuando algo va mal: disco por encima del umbral, servicio o contenedor caído (con aviso de recuperación y anti-flapping), certificados a punto de caducar, PHP sin parchear y eventos de seguridad (bloqueo por fuerza bruta, login desde IP nueva). El bot de Telegram es además **interactivo**: menú con botones para consultar resumen, servicios, recursos, Docker, SSL, conexiones y errores, y para **aprobar o denegar inicios de sesión**. Credenciales cifradas en reposo y botón de prueba por canal.
+- 🔐 **Acceso sin contraseña y sesiones seguras**: **passkeys (WebAuthn)** con huella/Face ID/llave, **2FA (TOTP)**, «**Recordar dispositivo**» 30 días con cookie rotativa y **aprobación de logins por Telegram**.
+- 🤖 **Integración con IA (MCP)**: tokens de API con ámbitos (solo lectura, acciones, control total) y un servidor **MCP** para que Claude consulte o gestione el VPS sin SSH ni contraseña.
+- 🔄 **Actualizador integrado**: versión visible en **Ajustes → Acerca de**, botón **Actualizar** desde el panel o `txpl update` en consola. Se actualiza por pasos con copia de seguridad y **rollback automático** si algo falla.
+- 🐘 **Seguridad PHP (php2shell)**: detecta versiones de PHP-FPM vulnerables, las parchea y aplica una configuración endurecida; los vhosts PHP bloquean la ejecución de PHP en carpetas de subidas.
 
 ---
 
@@ -76,6 +80,23 @@ Está desarrollado como una **SPA (Single Page Application)** modular en el fron
 - **Frontend v2 con ES modules**: `frontend/index.html` carga `main.js` con `type="module"` + `<script type="importmap">` para `lit-html` vendorizada localmente (~5 KB, sin CDN ni bundler). Cada módulo termina con `Object.assign(window, {...})` para exponer sus funciones a los `onclick=` inline de las vistas (imprescindible porque las declaraciones top-level de un módulo ES no llegan a `window` por sí solas).
 - **Iconos alojados en local**: la fuente Tabler Icons se sirve desde `frontend/vendor/tabler/` (solo woff2, ~811 KB). El panel funciona sin salida a internet.
 - **UX**: tema claro/oscuro con anti-flash (variables CSS + `[data-theme="light"]`, preferencia en `localStorage`), **command palette Ctrl+K/Cmd+K** con 19 secciones + 8 acciones + búsqueda de recursos, **estados vacíos con CTA** en todos los listados y **responsive móvil** completo con sidebar off-canvas.
+
+---
+
+## 🆕 Novedades 2.1 → 2.6
+
+Resumen de lo añadido tras la v2.0 (detalle completo en [`CHANGELOG.md`](CHANGELOG.md)):
+
+| Versión | Qué trae |
+|---|---|
+| **2.1** | Sitios y apps fusionados con dos botones (**Nuevo sitio web** / **Nueva app**); código por ZIP, archivos/carpeta o GitHub (privado con token cifrado); modos HTML, PHP, React/Vue/Vite y Proxy; asistente de despliegue de una pasada con consola en vivo, rollback y **redespliegue en un clic**; **actualizador** por pasos con rollback (botón en Ajustes y `txpl update`); parche y endurecimiento de PHP (**php2shell**); terminal con pestañas numeradas. |
+| **2.2** | **Tokens de API** con caducidad y lista blanca de rutas; **servidor MCP** de solo lectura para Claude (carpeta `mcp/`). |
+| **2.3** | Ámbitos de token **Lectura y acciones** y **Control total** (con interruptor global, contraseña y 2FA); ejecución de comandos para la IA; auditoría `apitoken.call`; instalador del MCP por consola (`npm run setup`); botón **ⓘ** con la guía del MCP. |
+| **2.4** | **Recordar dispositivo** 30 días (cookie `HttpOnly` rotativa, revocable desde Ajustes; reusar una cookie vieja revoca todo y avisa). |
+| **2.5** | **Aprobación de inicios de sesión por Telegram** con botones Aprobar / Denegar. |
+| **2.6** | **Passkeys (WebAuthn)**: entrar con huella, Face ID, PIN o llave de seguridad, sin contraseña ni 2FA. En 2.6.2 vuelve la zona para arrastrar el ZIP. |
+
+La versión instalada se ve en **Ajustes → Acerca de**; el panel avisa cuando hay una nueva.
 
 ---
 
@@ -104,6 +125,9 @@ El proyecto está estructurado de forma limpia y desacoplada (v2.0 — reestruct
 │   │   ├── notifications/  # index (puros), monitor (vigilante 60s), executor
 │   │   ├── catalog/        # index (CATALOG), engine (instalación con rollback)
 │   │   ├── apitokens/      # tokens de API para IA/MCP (helpers + lista blanca ROUTES)
+│   │   ├── deploy/         # origen del código: clonar/pull Git (token por env), extraer ZIP
+│   │   ├── php/            # seguridad PHP (php2shell): comprobar, parchear, endurecer
+│   │   ├── update/         # versión del panel y actualizador (consulta GitHub)
 │   │   ├── cron/, dns/, ssl/, n8n/, nginx/, apps/  # 1 index.js por feature
 │   │   ├── crypto.js       # AES-256-GCM encrypt/decrypt, TOTP (RFC 6238)
 │   │   ├── validators.js, rclone.js, dockerDeploy.js, logs.js, websocket.js
@@ -123,8 +147,10 @@ El proyecto está estructurado de forma limpia y desacoplada (v2.0 — reestruct
 ├── data/
 │   └── txpl.db             # Base de datos SQLite del panel (se crea en el arranque)
 ├── public/                 # Assets estáticos (logotipos servidos por el panel)
+├── scripts/update.d/       # Pasos del actualizador (backup, files, npm, python-venv, php, nginx)
+├── VERSION, CHANGELOG.md   # Versión publicada (la que comparan los paneles) e historial
 ├── txpl-setup.sh           # Aprovisionamiento completo del VPS (logo ASCII + progreso)
-├── txpl-update.sh          # Actualización in-place del panel en el VPS (pull + deps + reload PM2)
+├── txpl-update.sh          # Actualizador por pasos con rollback (--check simula, --force reaplica)
 ├── txpl-cli.sh             # CLI de administración (txpl status/restart/logs/backup…)
 ├── txpl-backup.sh          # Backup automático de DB + configs + sitios
 └── ecosystem.config.js     # Configuración de ejecución continua en PM2
@@ -153,13 +179,19 @@ git clone https://github.com/TU_USUARIO/tecxpanel.git && cd tecxpanel && sudo ba
 
 ### 🔄 Actualizar el panel
 
-Para actualizar TecXPaneL a la última versión en un VPS ya instalado, ejecuta desde el directorio del proyecto:
+Cuando hay una versión nueva, el panel lo indica en **Ajustes → Acerca de**: pulsa **Actualizar** y se aplica en segundo plano. Desde la consola del VPS:
 
 ```bash
-sudo bash txpl-update.sh
+sudo txpl update
 ```
 
-El script hace `git pull`, reinstala dependencias si cambiaron y recarga el panel con PM2 sin pérdida de servicio.
+Para ver qué cambiaría sin aplicar nada:
+
+```bash
+sudo txpl update:check
+```
+
+El actualizador descarga la última versión de GitHub y recorre unos pasos (`scripts/update.d/`): copia de seguridad de la BD, archivos, dependencias npm, entornos Python, parche de PHP y nginx. Cada paso mira antes el estado real del servidor y se omite si no hace falta. Si un paso falla o el panel no responde en `/api/health` tras recargar, **revierte** archivos, dependencias y base de datos. No sobrescribe los vhosts de nginx que ya tengas.
 
 ### 🔑 Configuración del archivo `.env` y Gestión de Credenciales
 
@@ -188,12 +220,14 @@ TXPL_TOKEN_TTL=8h
 ADMIN_USER=admin
 ADMIN_PASS=TuContraseñaSuperSegura2026!
 
-# Contraseñas maestras para bases de datos (opcionales para MySQL/PostgreSQL)
-MYSQL_ROOT_PASSWORD=PasswordRootMySQL
+# Contraseña de PostgreSQL (opcional). MySQL/MariaDB usa autenticación por socket de root, sin contraseña.
 PG_PASSWORD=PasswordPostgreSQL
 
 # Email para notificaciones y renovación automática de certificados SSL (Let's Encrypt)
 SSL_EMAIL=admin@tudominio.com
+
+# (Opcional) URL pública del panel para las passkeys; si falta, se usa la cabecera Host
+TXPL_ORIGIN=https://panel.tudominio.com
 ```
 
 #### 🛠️ Cómo rotar o cambiar la contraseña de administración:
@@ -245,6 +279,9 @@ El panel incluye una herramienta de consola (`txpl`) instalada en `/usr/local/bi
 | `txpl status`              | Muestra el estado del panel, servicios de red y consumo        |
 | `txpl restart`             | Reinicia el panel sin pérdida de servicio (PM2 reload)         |
 | `txpl logs`                | Muestra en vivo los registros de actividad del panel           |
+| `txpl update`              | Descarga y aplica la última versión (con rollback si falla)    |
+| `txpl update:check`        | Muestra qué cambiaría la actualización, sin aplicarla          |
+| `txpl reset-password`      | Restablece la contraseña de un usuario del panel               |
 | `txpl panel:ssl <dominio>` | Configura el dominio e instala HTTPS mediante Certbot          |
 | `txpl sites`               | Lista los sitios web Nginx gestionados                         |
 | `txpl apps`                | Muestra las aplicaciones en ejecución de PM2                   |
@@ -257,21 +294,25 @@ El panel incluye una herramienta de consola (`txpl`) instalada en `/usr/local/bi
 
 ## 🌐 Despliegue de Sitios y apps
 
-La sección **Sitios y apps** (antes «Sitios web» + «Aplicaciones», ahora fusionadas en una sola) genera y activa el bloque Nginx por ti (crea el vhost, valida con `nginx -t` y recarga) y, además, lista y gestiona las aplicaciones desplegadas. Solo indicas el dominio y el tipo de sitio.
+La sección **Sitios y apps** (antes «Sitios web» + «Aplicaciones», ahora fusionadas en una sola) genera y activa el bloque Nginx por ti (crea el vhost, valida con `nginx -t` y recarga) y, además, lista y gestiona las aplicaciones desplegadas. Tiene dos botones: **Nuevo sitio web** y **Nueva app**.
 
-**Tipos soportados:**
+**Tipos de sitio web:**
 
-- **HTML estático**: sirve directamente los archivos del directorio raíz del sitio. Ideal para landings o webs generadas (`build/` de cualquier herramienta).
-- **PHP (PHP-FPM)**: con **selector de versión** de PHP-FPM. Nginx enruta los `.php` al socket de la versión elegida.
-- **React / SPA**: sirve el `build` estático con *fallback* a `index.html` para el enrutado del lado del cliente.
-- **Node.js**: crea un **proxy inverso** de Nginx hacia el puerto donde escucha tu aplicación.
-- **Python**: igual que Node.js, proxy inverso al puerto de tu servicio (Gunicorn/Uvicorn/Flask, etc.).
+- **HTML estático**: sirve directamente los archivos de la carpeta pública del sitio (`/var/www/<dominio>/public/`).
+- **PHP (PHP-FPM)**: con **selector de versión** entre las versiones instaladas; marca cuáles están parcheadas contra *php2shell*. Los vhosts PHP impiden ejecutar `.php` en carpetas de subidas y ficheros ocultos.
+- **React / Vue / Vite**: sirve el `build` compilado con *fallback* a `index.html` para el enrutado del lado del cliente.
+- **Proxy**: proxy inverso de Nginx hacia un puerto local (cualquier servicio que ya escuche en el VPS).
+
+**Origen del código** (opcional al crear el sitio): **ZIP**, **archivos o una carpeta entera** o **GitHub** (público o privado con token, guardado cifrado). Con GitHub se genera un **webhook**: cada `git push` actualiza el sitio.
 
 **Flujo de uso:**
 
-1.  Entra en **Sitios y apps** → **Nuevo sitio o app**, escribe el dominio (apuntado por DNS a tu VPS) y elige el tipo.
-2.  Para **HTML/PHP**, sube tus archivos con el **Gestor de Archivos**. Para **Node.js/React/Python**, el mismo formulario abre el **asistente de despliegue** que sube el código y lo pone en marcha por ti (ver abajo).
+1.  Entra en **Sitios y apps** → **Nuevo sitio web**, escribe el dominio (apuntado por DNS a tu VPS), elige el tipo y, si quieres, el origen del código.
+2.  Para una aplicación **Node.js/React/Python** pulsa **Nueva app**: abre el **asistente de despliegue** que sube el código y lo pone en marcha por ti (ver abajo).
 3.  Emite el certificado **SSL** con un clic desde la sección **SSL** (Certbot) para forzar HTTPS.
+
+> [!WARNING]
+> **Si Certbot falla con `too many failed authorizations`**, Let's Encrypt te ha bloqueado una hora tras 5 validaciones fallidas. Espera a la hora indicada y, antes de reintentar, comprueba que los registros **A** de `@` y `www` apuntan a la IP del VPS (`dig +short tudominio.com`), que el puerto **80** está abierto en el firewall y que el dominio no pasa por un proxy como Cloudflare (nube naranja). Puedes probar sin gastar intentos con `certbot certonly --nginx -d tudominio.com -d www.tudominio.com --dry-run`.
 
 > [!TIP]
 > Todo vive en una sola sección. Para sitios estáticos o PHP basta con crear el vhost; para **Node.js/Python/React** con build, reinicio y logs, elige ese tipo y el asistente los despliega y los gestiona con **PM2** (o los sirve por **Nginx** si son un build estático).
@@ -280,11 +321,12 @@ La sección **Sitios y apps** (antes «Sitios web» + «Aplicaciones», ahora fu
 
 ## 📦 Asistente de despliegue (Node.js · Python · React · TypeScript)
 
-Al elegir **Node.js, React o Python** en *Nuevo sitio o app*, se abre un **asistente de una sola pasada** que hace todo el pipeline seguido y **en streaming**: sube el código → detecta el proyecto → *preflight* de requisitos (¿está node/npm/python?) → instala dependencias → compila → arranca (**PM2**, o **Nginx** si es un build estático como React/Vite) → configura el acceso (puerto/UFW y proxy si hay dominio). Si algún paso falla, se detiene con un mensaje claro y **revierte** lo aplicado (rollback: proceso y proxy). Detecta automáticamente el tipo de proyecto y los comandos de `install`/`build`/`start`.
+Al pulsar **Nueva app** se abre un **asistente de una sola pasada** que hace todo el pipeline seguido y **en streaming**: sube el código → detecta el proyecto → *preflight* de requisitos (¿está node/npm/python?) → instala dependencias → compila → arranca (**PM2**, o **Nginx** si es un build estático como React/Vite) → configura el acceso (puerto/UFW y proxy si hay dominio). Si algún paso falla, se detiene con un mensaje claro y **revierte** lo aplicado (rollback: proceso y proxy). Detecta automáticamente el tipo de proyecto y los comandos de `install`/`build`/`start`.
 
 **Cómo subir el código:**
 
-- **Archivo comprimido**: sube un `.zip`/`.tar.gz` y el panel lo extrae en el directorio de la app.
+- **Archivo comprimido**: arrastra el `.zip`/`.tar.gz` a la zona de subida (o haz clic para elegirlo) y el panel lo extrae en el directorio de la app (`/var/www/<nombre>/`).
+- **Archivos o carpeta**: sube ficheros sueltos o una carpeta entera tal cual.
 - **Clonado desde Git**: indica el repositorio y la rama; el panel lo clona y genera un **webhook de auto-deploy**. Cada `git push` dispara `git pull → instalar → build → reinicio` automáticamente (el webhook usa un secreto único por app).
 
 **Por tecnología:**
@@ -298,8 +340,8 @@ Al elegir **Node.js, React o Python** en *Nuevo sitio o app*, se abre un **asist
 
 **Flujo de uso:**
 
-1.  En **Sitios y apps** → **Nuevo sitio o app**, elige la tecnología (Node/React/Python) y el origen del código (ZIP o Git).
-2.  El asistente detecta el proyecto y ejecuta todo el pipeline mostrando el progreso en vivo. Gestiona las variables de entorno en el archivo **`.env`** desde el propio panel.
+1.  En **Sitios y apps** → **Nueva app**, elige la tecnología (Node/React/Python) y el origen del código (ZIP o Git).
+2.  El asistente detecta el proyecto y ejecuta todo el pipeline mostrando el progreso en vivo en una consola tipo terminal. Al terminar, el botón **Desplegar** desaparece y solo queda **Cerrar** (para volver a desplegar usa **Redesplegar** desde la lista). Gestiona las variables de entorno en el archivo **`.env`** desde el propio panel.
 3.  Al terminar, la app aparece en la lista de **Aplicaciones desplegadas** de la misma sección, con acceso por dominio o `IP:puerto`.
 4.  Emite **SSL** con un clic y, si usas Git, cada push desplegará la nueva versión automáticamente.
 
@@ -583,7 +625,11 @@ TecXPaneL puede convertir tu VPS en un **servidor DNS autoritativo** con PowerDN
 TecXPaneL te avisa por **Telegram** y/o **email** cuando algo va mal, sin que tengas que estar mirando el panel: disco por encima del umbral, un servicio o contenedor caído (con aviso de recuperación y anti-flapping) y eventos de seguridad (bloqueo por fuerza bruta, inicio de sesión desde una IP nueva). Se configura en **Ajustes → Notificaciones**.
 
 > [!NOTE]
-> **No se despliega ningún bot en el VPS.** El panel solo hace una petición saliente a la API de Telegram cuando necesita enviar. No hay proceso que instalar ni que se pueda caer, y encaja con el bajo consumo del panel.
+> **No hay que desplegar nada aparte.** El propio panel habla con la API de Telegram (consulta saliente, sin webhook ni dominio). Solo atiende al chat configurado; los mensajes de cualquier otro chat se ignoran.
+
+**Bot interactivo:** escribe `/start` (o `/menu`) a tu bot y te responde con un menú de botones: **Resumen**, **Servicios**, **Recursos**, **Docker**, **SSL**, **Conexiones** y **Errores**. Es de solo lectura: no reinicia ni borra nada.
+
+**Aprobar inicios de sesión:** con el interruptor activado en Ajustes, un login desde una IP nueva o con «Recordar dispositivo» te llega con botones **Aprobar / Denegar**; el navegador espera hasta 2 minutos. Si Telegram no responde al enviar, se deja entrar y queda en la auditoría.
 
 ### Telegram
 
@@ -672,6 +718,8 @@ Guía completa, herramientas y límites de seguridad: [`mcp/README.md`](mcp/READ
 - **Autenticación 2FA (TOTP)**: Segundo factor de autenticación compatible con Google Authenticator, Authy y similares. Se activa/desactiva desde la configuración del usuario.
 - **Sesión recordada y aprobación por Telegram**: «Recordar este dispositivo» usa una cookie `HttpOnly` con secreto rotativo (solo se guarda su hash; reusar una cookie vieja revoca todos los dispositivos y avisa). Con Telegram enlazado puedes exigir **Aprobar/Denegar** desde el móvil en logins de IP nueva o con «recordar». Gestión en Ajustes.
 - **Passkeys (WebAuthn)**: login sin contraseña con huella/Face ID/llave de seguridad (verificación de usuario obligatoria, resistente a phishing). Requiere HTTPS; `TXPL_ORIGIN` opcional en `.env`.
+- **PHP endurecido (php2shell)**: el panel comprueba las versiones de PHP-FPM instaladas, aplica el parche y una configuración de mitigación (también en cada actualización) y los vhosts PHP no ejecutan scripts en carpetas de subidas ni ficheros ocultos.
+- **Tokens de API denegados por defecto**: un token solo alcanza las rutas de su lista blanca; solo se guarda su hash y nunca puede gestionar otros tokens.
 - **Registro de Auditoría**: Cada acción relevante (login, creación/borrado de sitios, apps, bases de datos, cambios de firewall…) se registra con usuario, IP y timestamp en una tabla de auditoría consultable desde el panel.
 - **Despliegue Docker desde Git — endurecido**: el **token** de repos privados nunca viaja en la línea de comandos ni queda en `.git/config` (se envía como cabecera `Authorization` vía `GIT_CONFIG_*`). El **directorio `.git` se elimina** tras clonar. **Jaula anti-traversal** en `subDir` y `Dockerfile` (rechaza `..` fuera del repo). Validación de puertos `1-65535` y **timeout de 30 min** con `SIGKILL` en `docker build` / `docker compose up` para evitar cuelgues indefinidos.
 

@@ -8,6 +8,11 @@ Versionado `MAYOR.MENOR.PARCHE`, empezando en 2.0.0:
 Para publicar una versión: editar `VERSION` y `package.json`, añadir su sección aquí
 (`## X.Y.Z — fecha`) y hacer push a `main`. Los paneles detectan el cambio de `VERSION`.
 
+## 2.6.2 — 2026-12-01
+
+- Vuelve la zona para **arrastrar y soltar el ZIP** (o hacer clic) al crear un sitio web o una app; se había perdido al rehacer el selector de origen del código.
+- README actualizado con todas las novedades 2.1 → 2.6 (actualizador, passkeys, MCP, bot de Telegram, seguridad PHP) y un aviso sobre el límite de intentos de Let's Encrypt.
+
 ## 2.6.1 — 2026-11-14
 
 - Arreglo: no se podía crear una passkey (el navegador fallaba al decodificar el id de usuario). Ahora se codifica como texto, que es como lo manda el servidor.

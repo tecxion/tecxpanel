@@ -123,6 +123,7 @@ function openNewSiteModal() {
   document.getElementById('site-type').value = 'html';
   document.getElementById('site-proxy-port').value = '';
   document.getElementById('site-source-mount').innerHTML = sourceFieldsHtml('site', true);
+  setupZipDrop('site');
   const pv = document.getElementById('site-php-version');
   if (pv) pv.value = '';
   const ssl = document.getElementById('site-ssl');
@@ -148,7 +149,13 @@ function sourceFieldsHtml(p, withEmpty) {
         ${radio('files', 'Archivos / carpeta', false)}
         ${radio('git', 'GitHub', false)}
       </div>
-      <div id="${p}-src-zip" style="display:${withEmpty ? 'none' : ''}"><input type="file" id="${p}-zip" accept=".zip,.tar,.tar.gz,.tgz"></div>
+      <div id="${p}-src-zip" style="display:${withEmpty ? 'none' : ''}">
+        <input type="file" id="${p}-zip" accept=".zip,.tar,.tar.gz,.tgz" style="display:none">
+        <div class="deploy-drop" id="${p}-drop">
+          <i class="ti ti-cloud-upload" style="font-size:26px;display:block;margin-bottom:5px"></i>
+          <span id="${p}-drop-label">Arrastra tu <strong>.zip</strong> aqu&iacute; o haz clic para elegirlo</span>
+        </div>
+      </div>
       <div id="${p}-src-files" style="display:none">
         <label style="font-weight:400;font-size:12px">Archivos sueltos</label> <input type="file" id="${p}-files" multiple>
         <label style="font-weight:400;font-size:12px;display:block;margin-top:6px">&hellip;o una carpeta entera</label> <input type="file" id="${p}-dir" webkitdirectory multiple>
@@ -161,6 +168,24 @@ function sourceFieldsHtml(p, withEmpty) {
       </div>
       ${p === 'site' ? '<small class="muted" id="site-src-hint" style="display:block;margin-top:6px">Se guardar&aacute; en la carpeta p&uacute;blica del sitio (/var/www/&lt;dominio&gt;/public/).</small>' : ''}
     </div>`;
+}
+
+// setupZipDrop: convierte la zona `${p}-drop` en arrastrar/soltar o clic. El archivo
+// soltado se guarda en el propio <input id="${p}-zip">, así readSource no cambia.
+function setupZipDrop(p) {
+  const zone = document.getElementById(`${p}-drop`);
+  const input = document.getElementById(`${p}-zip`);
+  if (!zone || !input) return;
+  const label = document.getElementById(`${p}-drop-label`);
+  const show = () => { const f = input.files[0]; if (f) { label.textContent = f.name; zone.classList.add('has-file'); } };
+  zone.addEventListener('click', () => input.click());
+  input.addEventListener('change', show);
+  zone.addEventListener('dragover', (e) => { e.preventDefault(); zone.classList.add('dragover'); });
+  zone.addEventListener('dragleave', () => zone.classList.remove('dragover'));
+  zone.addEventListener('drop', (e) => {
+    e.preventDefault(); zone.classList.remove('dragover');
+    if (e.dataTransfer.files[0]) { input.files = e.dataTransfer.files; show(); }
+  });
 }
 
 // toggleSrc: enseña solo el bloque de la opción elegida.
@@ -365,6 +390,7 @@ function openDeployWizard() {
       </div>
     </div>`;
   document.body.appendChild(mod);
+  setupZipDrop('dep');
   setTimeout(() => document.getElementById('dep-name')?.focus(), 100);
 }
 
