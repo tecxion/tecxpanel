@@ -14,12 +14,12 @@ const express = require('express');
 const { queries, audit } = require('../database');
 const { ok, fail, runSafe, wrap } = require('../lib/helpers');
 const nginx = require('../lib/nginx');
-const fs = require('fs');
 const path = require('path');
 const { gitEnv } = require('../lib/deploy');
 const deploy = require('../lib/deploy/engine');
 const { decryptSecret } = require('../lib/crypto');
 const releases = require('../lib/apps/release');
+const { detectProject } = require('../lib/appdeploy');
 
 const router = express.Router();
 
@@ -46,31 +46,9 @@ async function executeDeployment(appRow) {
       const gitReset = await runSafe('git', ['reset', '--hard', `origin/${branch}`], { cwd });
       if (!gitReset.ok) throw new Error(`git reset falló: ${gitReset.stderr}`);
 
-      // Redetect project details
-      const pkgPath = path.join(cwd, 'package.json');
-      let installCmd = '';
-      let buildCmd = '';
-
-      if (fs.existsSync(pkgPath)) {
-        let pkg = {};
-        try { pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8')); } catch (_) {}
-        const scripts = pkg.scripts || {};
-
-        let mgr = 'npm';
-        if (fs.existsSync(path.join(cwd, 'pnpm-lock.yaml'))) mgr = 'pnpm';
-        else if (fs.existsSync(path.join(cwd, 'yarn.lock'))) mgr = 'yarn';
-
-        // Always include devDependencies as requested by user
-        installCmd = mgr === 'npm' ? 'npm install --include=dev --also=dev'
-          : mgr === 'yarn' ? 'yarn install --production=false'
-          : 'pnpm install --prod=false';
-
-        if (scripts.build) {
-          buildCmd = mgr === 'npm' ? 'npm run build' : `${mgr} run build`;
-        }
-      } else if (fs.existsSync(path.join(cwd, 'requirements.txt'))) {
-        installCmd = 'pip3 install -r requirements.txt';
-      }
+      // Misma detección que el botón «Sincronizar y desplegar»: Node con devDependencies
+      // y Python dentro de su .venv (pip3 global falla por PEP 668 y no lo ve la app).
+      const { installCmd, buildCmd } = detectProject(cwd);
 
       // 2. Install dependencies
       if (installCmd) {

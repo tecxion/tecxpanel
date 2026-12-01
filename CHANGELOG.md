@@ -8,6 +8,10 @@ Versionado `MAYOR.MENOR.PARCHE`, empezando en 2.0.0:
 Para publicar una versión: editar `VERSION` y `package.json`, añadir su sección aquí
 (`## X.Y.Z — fecha`) y hacer push a `main`. Los paneles detectan el cambio de `VERSION`.
 
+## 2.10.1 — 2026-12-01
+
+- Arreglo: el webhook de auto-despliegue instalaba las dependencias de las apps Python con `pip3` global (falla en Ubuntu/Debian recientes por PEP 668 y la app no las veía). Ahora usa la misma detección que el botón «Sincronizar y desplegar»: crea o reutiliza el `.venv` de la app e instala dentro.
+
 ## 2.10.0 — 2026-12-01
 
 - **`.env` de apps con validación e historial**: al guardar se comprueba que cada línea sea `CLAVE=valor` (admite comentarios, `export`, comillas de varias líneas) y no se guarda si hay errores; las claves repetidas salen como aviso. Cada guardado deja la versión anterior en «Versiones anteriores» del editor, con «Ver» (la carga en el editor) y «Restaurar».
