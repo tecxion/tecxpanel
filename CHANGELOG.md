@@ -8,6 +8,11 @@ Versionado `MAYOR.MENOR.PARCHE`, empezando en 2.0.0:
 Para publicar una versión: editar `VERSION` y `package.json`, añadir su sección aquí
 (`## X.Y.Z — fecha`) y hacer push a `main`. Los paneles detectan el cambio de `VERSION`.
 
+## 2.10.2 — 2026-12-01
+
+- **Manual de uso del panel** reescrito para la 2.10: nivel de cada apartado (básico / intermedio / avanzado), ruta recomendada para empezar, todas las novedades (versiones y vuelta atrás de apps, comprobación previa al SSL, historial de métricas, `.env` con historial, deshacer en cron, passkeys, aprobación por Telegram, IA/MCP) y problemas frecuentes. Quitada la sección de DNS (desactivada en la interfaz).
+- **Wiki** en `wiki/` con guías para cualquier nivel y enlace desde el README.
+
 ## 2.10.1 — 2026-12-01
 
 - Arreglo: el webhook de auto-despliegue instalaba las dependencias de las apps Python con `pip3` global (falla en Ubuntu/Debian recientes por PEP 668 y la app no las veía). Ahora usa la misma detección que el botón «Sincronizar y desplegar»: crea o reutiliza el `.venv` de la app e instala dentro.

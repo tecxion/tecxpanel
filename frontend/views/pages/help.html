@@ -1,148 +1,180 @@
+<style>
+  .txhelp{font-size:13px;color:var(--text-secondary);line-height:1.85}
+  .txhelp h3{color:var(--text-primary);margin:1.6rem 0 .5rem;font-size:16px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .txhelp h3 i{color:var(--accent)}
+  .txhelp h4{color:var(--text-primary);margin:1rem 0 .35rem;font-size:13.5px}
+  .txhelp ul,.txhelp ol{margin:.4rem 0 .6rem 1.5rem}
+  .txhelp strong{color:var(--text-primary)}
+  .txhelp .lv{font-size:10px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;padding:1px 7px;border-radius:999px;border:1px solid var(--border)}
+  .txhelp .lv.b{color:var(--green)} .txhelp .lv.i{color:var(--yellow)} .txhelp .lv.a{color:var(--red)}
+  .txhelp .nv{font-size:10px;font-weight:600;padding:1px 7px;border-radius:999px;background:var(--accent);color:#111}
+  .txhelp .tip{background:var(--accent-glow);border-left:3px solid var(--accent);padding:8px 12px;border-radius:0 7px 7px 0;margin:.6rem 0}
+  .txhelp .warn{background:rgba(248,81,73,.07);border-left:3px solid var(--red);padding:8px 12px;border-radius:0 7px 7px 0;margin:.6rem 0}
+  .txhelp table{width:100%;border-collapse:collapse;margin:.5rem 0 .8rem;font-size:12.5px}
+  .txhelp th,.txhelp td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--border);vertical-align:top}
+  .txhelp th{color:var(--text-primary)}
+  .txhelp .tw{overflow-x:auto}
+</style>
 <div class="card">
   <div class="card-header">
     <div class="card-title"><i class="ti ti-book"></i> Manual de uso de TecXPaneL</div>
   </div>
-  <div style="font-size:13px;color:var(--text-secondary);line-height:1.9">
+  <div class="txhelp">
 
-    <h3 style="color:var(--text-primary);margin:1.25rem 0 0.5rem;font-size:16px"><i class="ti ti-layout-dashboard" style="color:var(--accent)"></i> Dashboard</h3>
-    <p>Muestra el estado del servidor en tiempo real: uso de CPU, RAM, disco y red. Tambi&eacute;n ves los servicios activos (Nginx, MySQL, etc.) y los procesos que m&aacute;s recursos consumen. Los datos se actualizan autom&aacute;ticamente cada pocos segundos.</p>
+    <p>Guía rápida de cada sección del panel (versión <strong>2.10</strong>). Cada apartado indica su dificultad: <span class="lv b">Básico</span> <span class="lv i">Intermedio</span> <span class="lv a">Avanzado</span>. Para guías paso a paso, conceptos y glosario, consulta la <a href="https://github.com/tecxion/tecxpanel/blob/main/wiki/Home.md" target="_blank" rel="noopener">wiki del proyecto</a>.</p>
+    <p class="tip"><strong>¿Primera vez?</strong> El orden recomendado es: apunta tu dominio a la IP del VPS (registros <strong>A</strong> de <code>@</code> y <code>www</code>) → crea el sitio en <strong>Sitios y apps</strong> → activa HTTPS en <strong>SSL / HTTPS</strong> → programa <strong>Copias de seguridad</strong> → configura las <strong>Notificaciones</strong>. Atajo: <strong>Ctrl+K</strong> (Cmd+K en Mac) busca cualquier sección o recurso.</p>
 
-    <h3 style="color:var(--text-primary);margin:1.25rem 0 0.5rem;font-size:16px"><i class="ti ti-terminal-2" style="color:var(--accent)"></i> Terminal</h3>
-    <p>Una terminal SSH real dentro del navegador. Puedes ejecutar cualquier comando como si estuvieras conectado por SSH. Pulsa <strong>Conectar</strong> para abrir la sesi&oacute;n. Soporta colores, autocompletado y todo lo que har&iacute;as en una terminal normal.</p>
+    <h3><i class="ti ti-layout-dashboard"></i> Dashboard <span class="lv b">Básico</span></h3>
+    <p>El estado del servidor en tiempo real: <strong>CPU, RAM, disco y red</strong> (cada 2 s), los <strong>servicios</strong> (Nginx, MySQL, PostgreSQL, Redis, SSH) con botones para arrancarlos, pararlos o reiniciarlos, los <strong>procesos</strong> que más consumen y la información del sistema.</p>
+    <h4>Historial <span class="nv">2.9</span></h4>
+    <p>La tarjeta <strong>Historial</strong> guarda una muestra cada 5 minutos durante 30 días. Elige <strong>24 h, 7 días o 30 días</strong> para ver la evolución de CPU, RAM y disco (con media y máximo), las <strong>peticiones por sitio</strong> y la <strong>previsión del disco</strong>: si va camino de llenarse en menos de 7 días sale en rojo y, con las notificaciones activas, te avisa. Tras actualizar, las gráficas tardan unas horas en llenarse.</p>
 
-    <h3 style="color:var(--text-primary);margin:1.25rem 0 0.5rem;font-size:16px"><i class="ti ti-file-text" style="color:var(--accent)"></i> Logs del sistema</h3>
-    <p>Consulta en vivo los registros de Nginx y del sistema, y el <strong>registro de auditor&iacute;a</strong> del panel: cada acci&oacute;n relevante (inicios de sesi&oacute;n, creaci&oacute;n o borrado de sitios, apps, bases de datos, cambios de firewall&hellip;) queda anotada con usuario, IP y fecha. &Uacute;til para diagnosticar errores y revisar qui&eacute;n hizo qu&eacute;.</p>
+    <h3><i class="ti ti-terminal-2"></i> Terminal <span class="lv i">Intermedio</span></h3>
+    <p>Una terminal real del servidor en el navegador. Pulsa <strong>Conectar</strong>; admite colores, autocompletado y programas como <code>nano</code> o <code>htop</code>, y puedes abrir varias pestañas. Los comandos se ejecutan con permisos de administrador: úsala con cuidado.</p>
 
-    <h3 style="color:var(--text-primary);margin:1.25rem 0 0.5rem;font-size:16px"><i class="ti ti-world" style="color:var(--accent)"></i> Sitios y apps</h3>
-    <p>Una sola secci&oacute;n para tus sitios web <strong>y</strong> tus aplicaciones. Pulsa <strong>Nuevo sitio o app</strong> y elige el tipo:</p>
-    <ul style="margin:0.5rem 0 0.5rem 1.5rem">
-      <li><strong>HTML est&aacute;tico</strong> &mdash; p&aacute;ginas simples sin backend.</li>
-      <li><strong>PHP</strong> &mdash; WordPress, Laravel y cualquier app PHP. Puedes elegir la versi&oacute;n de PHP.</li>
-      <li><strong>Node.js / React / Python</strong> &mdash; abre el <strong>asistente de despliegue</strong> (ver abajo): sube tu c&oacute;digo y el panel lo instala, compila y arranca por ti. Las apps desplegadas se listan en la misma pantalla.</li>
-    </ul>
-    <p><strong>Sin dominio:</strong> Si no tienes un dominio, marca &laquo;Acceso por IP:Puerto&raquo; y el panel asignar&aacute; un puerto autom&aacute;ticamente. Podr&aacute;s acceder al sitio desde <code>http://tu-ip:puerto</code>.</p>
-    <p><strong>Con dominio:</strong> Introduce tu dominio (ej: <code>ejemplo.com</code>). Recuerda crear un registro A apuntando a la IP de tu VPS. Luego puedes instalar SSL desde la secci&oacute;n SSL/HTTPS.</p>
+    <h3><i class="ti ti-file-text"></i> Logs del sistema <span class="lv b">Básico</span></h3>
+    <p>Registros en directo de <strong>Nginx</strong> (visitas y errores, globales o por sitio), del <strong>sistema</strong>, de <strong>seguridad / Fail2Ban</strong> y de tus <strong>apps</strong>, más la <strong>auditoría</strong>: cada acción en el panel con usuario, IP y fecha. Puedes filtrar, elegir de 50 a 2000 líneas, activar el modo en vivo (cada 4 s) y descargar el log.</p>
 
-    <h3 style="color:var(--text-primary);margin:1.25rem 0 0.5rem;font-size:16px"><i class="ti ti-brand-nodejs" style="color:var(--accent)"></i> Asistente de despliegue (Node.js · Python · React · TypeScript)</h3>
-    <p>Al elegir <strong>Node.js, React o Python</strong> en <em>Nuevo sitio o app</em> se abre un <strong>asistente de una sola pasada</strong> que hace todo seguido y mostrando el progreso en vivo: sube el c&oacute;digo &rarr; detecta el proyecto &rarr; comprueba requisitos &rarr; instala dependencias &rarr; compila &rarr; arranca &rarr; configura el acceso. Si un paso falla, se detiene con un mensaje claro y <strong>revierte</strong> lo hecho. Las apps quedan gestionadas por <strong>PM2</strong> (el panel las mantiene vivas y las reinicia si se caen) o, si son un <em>build</em> est&aacute;tico como React/Vite, se sirven directamente por <strong>Nginx</strong>.</p>
-    <p><strong>Origen del c&oacute;digo:</strong> sube un <code>.zip</code>/<code>.tar.gz</code> o <strong>clona desde Git</strong>. Si usas Git, el panel genera un <strong>webhook de auto-deploy</strong>: cada <code>git push</code> dispara autom&aacute;ticamente <code>pull &rarr; instalar &rarr; build &rarr; reinicio</code>.</p>
-    <p><strong>Redespliegue en un clic:</strong> cada app de la lista tiene un bot&oacute;n <strong>&#128640; Redesplegar</strong> que reinstala dependencias, recompila y reinicia <strong>sobre el c&oacute;digo que ya hay en el servidor</strong> (sin volver a subir nada). El <strong>comando de arranque</strong> es editable: si la app no levanta, corr&iacute;gelo en la consola integrada y reinicia. Gestiona el <code>.env</code> desde el propio panel.</p>
-    <p><strong>Python:</strong> cada app se a&iacute;sla en su propio <strong>virtualenv (<code>.venv</code>)</strong>. El panel distingue un <strong>servicio web</strong> (Flask/FastAPI con puerto y proxy Nginx) de un <strong>worker/bot</strong> sin puerto (p.&nbsp;ej. un bot de Telegram), donde eliges el script <code>.py</code> de arranque.</p>
-    <p><strong>Variables de entorno:</strong> gestiona el archivo <code>.env</code> de la app desde el propio panel.</p>
-
-    <h3 style="color:var(--text-primary);margin:1.25rem 0 0.5rem;font-size:16px"><i class="ti ti-database" style="color:var(--accent)"></i> Bases de datos</h3>
-    <p>Crea bases de datos MySQL (MariaDB) o PostgreSQL con un clic. El panel genera autom&aacute;ticamente un usuario y contrase&ntilde;a seguros. Las contrase&ntilde;as se almacenan cifradas y puedes copiarlas con el bot&oacute;n de copiar.</p>
-    <p><strong>Requisito:</strong> el motor de BD debe estar instalado. Si no lo instalaste durante el setup, puedes hacerlo desde <strong>Plugins</strong>.</p>
-    <p><strong>phpMyAdmin:</strong> para gestionar tus bases de datos visualmente, instala phpMyAdmin desde Plugins. Estar&aacute; accesible en el puerto 8081.</p>
-
-    <h3 style="color:var(--text-primary);margin:1.25rem 0 0.5rem;font-size:16px"><i class="ti ti-brand-docker" style="color:var(--accent)"></i> Docker</h3>
-    <p>Gestiona contenedores Docker sin usar la terminal: l&iacute;stalos con su estado y puertos, arr&aacute;ncalos, det&eacute;nlos, rein&iacute;cialos, elim&iacute;nalos y consulta sus <strong>logs</strong> en vivo.</p>
-    <ul style="margin:0.5rem 0 0.5rem 1.5rem">
-      <li><strong>Crear un contenedor</strong> desde una imagen del registro o <strong>compilando un Dockerfile</strong>, con mapeo de puertos, variables de entorno, <strong>vol&uacute;menes persistentes</strong> y proxy Nginx + SSL opcional por dominio.</li>
-      <li><strong>Editor de Dockerfile y docker-compose</strong> con despliegue en un clic (<code>docker compose up -d</code>).</li>
-    </ul>
-    <p><strong>Requisito:</strong> Docker instalado (un clic desde <strong>Plugins</strong>). Es la misma base sobre la que corren Workflows y Correo.</p>
-
-    <h3 style="color:var(--text-primary);margin:1.25rem 0 0.5rem;font-size:16px"><i class="ti ti-sitemap" style="color:var(--accent)"></i> Workflows (n8n)</h3>
-    <p>Automatiza flujos con <strong>n8n</strong> sin instalarlo a mano. Pulsa <strong>Instalar n8n</strong> y el panel lo levanta como contenedor Docker (con volumen persistente y proxy Nginx opcional), mostrando el progreso de descarga.</p>
-    <ul style="margin:0.5rem 0 0.5rem 1.5rem">
-      <li>Abre n8n, crea tu cuenta y genera tu <strong>API key</strong> en <em>Settings &rarr; API</em>; p&eacute;gala en el panel (se guarda cifrada).</li>
-      <li>Desde el panel: lista tus workflows, act&iacute;valos/desact&iacute;valos, revisa las <strong>ejecuciones recientes</strong> y abre el editor de n8n con un clic.</li>
-    </ul>
-    <p><strong>Requisito:</strong> Docker instalado.</p>
-
-    <h3 style="color:var(--text-primary);margin:1.25rem 0 0.5rem;font-size:16px"><i class="ti ti-database-export" style="color:var(--accent)"></i> Copias de seguridad</h3>
-    <p>Crea backups completos o por recurso (<strong>bases de datos</strong>, <strong>sitios</strong>, <strong>apps</strong>, <strong>config del panel</strong>). Cada backup se guarda como <code>.tar.gz</code> con un <code>manifest.json</code> y puedes descargarlo.</p>
-    <ul style="margin:0.5rem 0 0.5rem 1.5rem">
-      <li><strong>Restauraci&oacute;n granular:</strong> restaura todo el backup o una pieza suelta. Antes de sobrescribir, el panel crea un <strong>snapshot de seguridad</strong> de lo que va a reemplazar.</li>
-      <li><strong>Programaci&oacute;n:</strong> backups autom&aacute;ticos por cron (diario/semanal, hora y retenci&oacute;n).</li>
-      <li><strong>Destinos remotos (opcional):</strong> replica los backups fuera del VPS en <strong>S3-compatible</strong> (Backblaze&nbsp;B2, Wasabi, MinIO, Spaces&hellip;) o <strong>SFTP</strong> v&iacute;a rclone, con <strong>cifrado</strong> opcional mediante tu passphrase.</li>
-    </ul>
-    <p><strong>Aviso:</strong> los backups locales incluyen el <code>.env</code> y los dumps de tus bases de datos sin cifrar. Gu&aacute;rdalos por canales seguros o usa un destino remoto con cifrado. Si activas el cifrado, guarda la passphrase <strong>fuera del VPS</strong>.</p>
-
-    <h3 style="color:var(--text-primary);margin:1.25rem 0 0.5rem;font-size:16px"><i class="ti ti-clock-play" style="color:var(--accent)"></i> Tareas programadas (Cron)</h3>
-    <p>Crea y gestiona tareas cron desde la UI con un <strong>constructor guiado</strong> (cada hora, cada d&iacute;a a las HH:MM, cada semana, cada mes, o modo avanzado con los cinco campos cron).</p>
-    <ul style="margin:0.5rem 0 0.5rem 1.5rem">
-      <li><strong>Activa/desactiva</strong> una tarea sin borrarla, ed&iacute;tala y consulta el <strong>log de salida</strong> de cada una.</li>
-      <li>El panel gestiona <strong>solo sus propias tareas</strong>: las l&iacute;neas que pusiste a mano o las de backups se respetan.</li>
+    <h3><i class="ti ti-world"></i> Sitios y apps <span class="lv b">Básico</span></h3>
+    <p>Una sola sección con dos botones: <strong>Nuevo sitio web</strong> y <strong>Nueva app</strong>.</p>
+    <h4>Nuevo sitio web</h4>
+    <ul>
+      <li><strong>HTML</strong> (webs estáticas), <strong>PHP</strong> (WordPress, Laravel…; eliges la versión de PHP y el panel marca las que no están parcheadas), <strong>React/Vue/Vite</strong> (se sirve el build) o <strong>Proxy</strong> a un puerto local.</li>
+      <li><strong>Con dominio</strong> (crea antes los registros A) o <strong>por IP:Puerto</strong> si aún no tienes dominio (sin HTTPS).</li>
+      <li><strong>Código:</strong> arrastra un <strong>.zip</strong>, sube <strong>archivos o una carpeta</strong>, o conecta <strong>GitHub</strong> (privado con token cifrado). Con GitHub obtienes un <strong>webhook</strong>: cada <code>git push</code> actualiza la web.</li>
+      <li>Los ficheros quedan en <code>/var/www/&lt;dominio&gt;/public/</code>. Los sitios PHP no ejecutan scripts en carpetas de subidas ni muestran ficheros ocultos.</li>
     </ul>
 
-    <h3 style="color:var(--text-primary);margin:1.25rem 0 0.5rem;font-size:16px"><i class="ti ti-mail" style="color:var(--accent)"></i> Correo</h3>
-    <p>Servidor de correo autohospedado con <strong>docker-mailserver</strong> (Postfix + Dovecot + Rspamd + DKIM) en un contenedor. Pensado para novatos: asistente por pasos, diagnóstico de "salud" y relay.</p>
-    <ul style="margin:0.5rem 0 0.5rem 1.5rem">
-      <li><strong>Instalar</strong> (con barra de progreso) → indica el <strong>hostname</strong> (ej. <code>mail.tudominio.com</code>) → <strong>Guardar y emitir TLS</strong>. El panel recrea el contenedor y pide el certificado; si el DNS aún no resuelve queda «TLS pendiente» y arranca sin TLS.</li>
-      <li>Crea <strong>buzones</strong> y <strong>alias</strong>, genera el <strong>DKIM</strong> y usa <strong>📋 Copiar todo</strong> en «Ver registros DNS»: <strong>A, MX, SPF, DKIM, DMARC</strong> (y el <strong>PTR/rDNS</strong> en tu proveedor de VPS).</li>
-      <li><strong>🔍 Comprobar</strong> (Salud del correo): revisa puerto 25, A, PTR, MX, SPF/DKIM/DMARC y listas negras, con «cómo arreglarlo» en cada caso.</li>
-      <li><strong>Envío por relay SMTP</strong>: si tu VPS bloquea el puerto 25, envía por el 587 de Brevo/SendGrid/Mailgun/SES/Gmail (presets). <strong>✉️ Enviar prueba</strong> comprueba el envío (usa una dirección de mail-tester.com para la puntuación).</li>
-      <li><strong>Usar el buzón</strong>: <strong>Webmail (Roundcube)</strong> con dominio (HTTPS), o cliente con <strong>IMAP 993 (SSL)</strong> y <strong>SMTP 587 (STARTTLS)</strong>, usuario = email completo.</li>
+    <h3><i class="ti ti-brand-nodejs"></i> Aplicaciones (Node.js · Python · React · TypeScript) <span class="lv i">Intermedio</span></h3>
+    <p><strong>Nueva app</strong> abre el <strong>asistente de despliegue</strong>: subes el código (ZIP, archivos o Git) y, en directo, el panel lo detecta, comprueba requisitos, instala dependencias, compila, lo arranca con <strong>PM2</strong> (o lo sirve Nginx si es un build estático) y crea el proxy de tu dominio. Si un paso falla, se detiene y <strong>deshace</strong> lo aplicado.</p>
+    <ul>
+      <li><strong>Python:</strong> cada app en su propio <code>.venv</code>; eliges <strong>servicio web</strong> (con puerto) o <strong>worker/bot</strong> (sin puerto).</li>
+      <li><strong>&#128640; Redesplegar:</strong> reinstala, recompila y reinicia con el código que ya está en el servidor.</li>
+      <li><strong>Editar:</strong> comando de arranque, puerto, dominio y modo. Con Git, tu comando se respeta en cada despliegue.</li>
+      <li><strong>Consola</strong> en la carpeta de la app y <strong>logs</strong> de PM2.</li>
     </ul>
-    <p><strong>Cloudflare:</strong> el registro <strong>A</strong> del correo debe ir en <strong>«DNS only» (nube gris)</strong>, y desactiva <strong>Email Routing</strong> (se queda con tu MX). Requiere Docker y ~1&nbsp;GB de RAM.</p>
-
-    <h3 style="color:var(--text-primary);margin:1.25rem 0 0.5rem;font-size:16px"><i class="ti ti-world" style="color:var(--accent)"></i> DNS autoritativo</h3>
-    <p style="background:var(--accent-glow);border-left:3px solid var(--accent);padding:8px 12px;border-radius:0 7px 7px 0"><strong>Nota:</strong> esta sección está <strong>desactivada temporalmente</strong> en la interfaz (aún sin pulir). Mientras tanto, gestiona el DNS del correo en tu registrador (Cloudflare, etc.).</p>
-    <p>Convierte tu VPS en un servidor DNS autoritativo con <strong>PowerDNS</strong> para gestionar el DNS de tus dominios desde el panel.</p>
-    <ul style="margin:0.5rem 0 0.5rem 1.5rem">
-      <li>Pulsa <strong>Instalar PowerDNS</strong> (abre el puerto 53) y configura tus <strong>nameservers</strong> (<code>ns1</code>/<code>ns2</code>) apuntando a la IP del VPS.</li>
-      <li>A&ntilde;ade tus <strong>dominios</strong> (zonas) y gestiona sus <strong>registros</strong> (A, AAAA, CNAME, MX, TXT).</li>
-      <li>El panel te muestra los <strong>glue records</strong> a crear en tu registrador y <strong>verifica</strong> si la delegaci&oacute;n ya est&aacute; activa.</li>
-    </ul>
-    <p><strong>Aviso:</strong> crear los glue records y cambiar los nameservers en el registrador del dominio lo haces t&uacute; (es externo al VPS).</p>
-
-    <h3 style="color:var(--text-primary);margin:1.25rem 0 0.5rem;font-size:16px"><i class="ti ti-folders" style="color:var(--accent)"></i> Gestor de archivos</h3>
-    <p>Navega, crea, edita y elimina archivos y carpetas del sistema. Ideal para subir o editar el c&oacute;digo de tus sitios web directamente desde el navegador.</p>
-
-    <h3 style="color:var(--text-primary);margin:1.25rem 0 0.5rem;font-size:16px"><i class="ti ti-shield-lock" style="color:var(--accent)"></i> Firewall UFW</h3>
-    <p>Gestiona UFW sin terminal: consulta pol&iacute;ticas de entrada/salida, activa, desactiva o recarga el firewall y crea reglas <strong>ALLOW</strong>, <strong>DENY</strong>, <strong>REJECT</strong> o <strong>LIMIT</strong> para puertos individuales o rangos. Usa la vista previa antes de aplicar cambios y no bloquees SSH sin acceso alternativo.</p>
-
-    <h3 style="color:var(--text-primary);margin:1.25rem 0 0.5rem;font-size:16px"><i class="ti ti-certificate" style="color:var(--accent)"></i> SSL / HTTPS</h3>
-    <p>Instala certificados SSL gratuitos de Let&rsquo;s Encrypt en tus sitios con dominio. El certificado se renueva autom&aacute;ticamente. Requisitos: tener un dominio apuntando a la IP del VPS y Certbot instalado (viene por defecto o se instala desde Plugins).</p>
-
-    <h3 style="color:var(--text-primary);margin:1.25rem 0 0.5rem;font-size:16px"><i class="ti ti-puzzle" style="color:var(--accent)"></i> Plugins</h3>
-    <p>Instala software adicional sin tocar la terminal:</p>
-    <ul style="margin:0.5rem 0 0.5rem 1.5rem">
-      <li><strong>Docker</strong> &mdash; contenedores para aislar aplicaciones.</li>
-      <li><strong>phpMyAdmin</strong> &mdash; gestor web para MySQL/MariaDB (puerto 8081).</li>
-      <li><strong>Redis</strong> &mdash; cach&eacute; en memoria para mejorar rendimiento.</li>
-      <li><strong>Fail2Ban</strong> &mdash; protege SSH y otros servicios contra ataques de fuerza bruta.</li>
-      <li><strong>Composer</strong> &mdash; gestor de paquetes PHP (Laravel, WordPress plugins).</li>
-      <li><strong>Certbot</strong> &mdash; certificados SSL gratuitos.</li>
+    <h4>Versiones y vuelta atrás <span class="nv">2.8</span></h4>
+    <p>Cada actualización desde Git (botón <strong>Sincronizar y desplegar</strong> en la ventana <strong>Git / Webhook</strong>, o un <code>git push</code>) guarda antes una copia de la versión actual. La versión antigua sigue funcionando mientras se instala y compila la nueva, y solo al final se reinicia la app. <strong>Si algo falla, vuelve sola a la copia.</strong> En <strong>Versiones anteriores</strong> puedes volver a cualquiera de las 4 últimas al instante con <strong>Volver a esta</strong>; la que dejas también se guarda y tu <code>.env</code> se conserva.</p>
+    <p class="tip">Cada versión ocupa lo mismo que la app. Si la app guarda datos en su carpeta (SQLite, subidas), al volver atrás esos ficheros también vuelven; no se pierden, quedan en la versión «descartada».</p>
+    <h4>Variables de entorno (.env) <span class="nv">2.10</span></h4>
+    <ul>
+      <li>Al guardar se comprueba que cada línea sea <code>CLAVE=valor</code> (admite comentarios, <code>export</code> y comillas de varias líneas). Con errores no se guarda y te indica la línea; una clave repetida solo avisa.</li>
+      <li><strong>Versiones anteriores:</strong> cada guardado conserva la versión previa (cifrada, las 30 últimas) con <strong>Ver</strong> (la carga en el editor) y <strong>Restaurar</strong>.</li>
+      <li>Reinicia la app después de cambiar el <code>.env</code>.</li>
     </ul>
 
-    <h3 style="color:var(--text-primary);margin:1.25rem 0 0.5rem;font-size:16px"><i class="ti ti-settings" style="color:var(--accent)"></i> Ajustes y Configuración del Panel</h3>
-    <p>Cambia tu contrase&ntilde;a de acceso al panel (m&iacute;nimo 8 caracteres) y protege tu cuenta:</p>
-    <ul style="margin:0.5rem 0 0.5rem 1.5rem">
-      <li><strong>2FA (TOTP):</strong> activa un segundo factor compatible con Google Authenticator, Authy y similares escaneando un c&oacute;digo QR. Al iniciar sesi&oacute;n se te pedir&aacute; el c&oacute;digo de 6 d&iacute;gitos.</li>
-      <li><strong>Recuperaci&oacute;n de contrase&ntilde;a:</strong> configura un email y una pregunta de seguridad para poder recuperar el acceso si la olvidas, sin depender de servicios externos.</li>
-    </ul>
+    <h3><i class="ti ti-certificate"></i> SSL / HTTPS <span class="lv b">Básico</span></h3>
+    <p>Certificados gratuitos de Let&rsquo;s Encrypt que se renuevan solos. En <strong>Emitir certificado nuevo</strong>, escribe el dominio y pulsa <strong>Emitir</strong>. La lista muestra los días que le quedan a cada certificado y permite renovar o eliminar.</p>
+    <h4>Comprobación previa <span class="nv">2.7</span></h4>
+    <p>Antes de pedir el certificado, el panel comprueba que el dominio y <code>www</code> apuntan a este servidor, que no hay un registro <strong>AAAA</strong> que lleve a otro sitio, que no pasa por el proxy de <strong>Cloudflare</strong> (nube naranja) y que el <strong>puerto 80</strong> está abierto. Si algo falla te dice qué corregir y no gasta intentos.</p>
+    <p class="warn"><strong>«too many failed authorizations»:</strong> Let&rsquo;s Encrypt bloquea una hora tras 5 fallos. Espera, corrige la causa y vuelve a intentarlo.</p>
 
-    <p><strong>Configuración inicial y archivo <code>/opt/txpl/.env</code>:</strong></p>
-    <ul style="margin:0.5rem 0 0.5rem 1.5rem">
-      <li>La configuración maestra reside en <code>/opt/txpl/.env</code>. Contiene variables clave como <code>TXPL_PORT=8585</code>, <code>JWT_SECRET</code> (m&iacute;nimo 32 caracteres aleatorios) y <code>ADMIN_PASS</code>.</li>
-      <li><strong>Restablecer contraseña olvidada por consola:</strong> ejecuta <code>sudo txpl reset-password</code> en tu VPS.</li>
-      <li><strong>Asignar tu propio dominio al panel (ej: <code>vps.tecxart.es</code>):</strong> si quieres abrir el panel directamente desde tu dominio en el puerto 80/443 sin escribir <code>:8080</code>, apunta un registro A en tu DNS hacia la IP del VPS y ejecuta en el servidor: <code>sudo txpl panel:ssl vps.tecxart.es</code>.</li>
-    </ul>
+    <h3><i class="ti ti-apps"></i> Catálogo apps <span class="lv b">Básico</span></h3>
+    <p>Instala con un clic <strong>WordPress</strong>, <strong>Ghost</strong>, <strong>Nextcloud</strong>, <strong>Vaultwarden</strong> y <strong>Uptime Kuma</strong>, en Docker, nativo (PHP-FPM) o PM2, con dominio y HTTPS opcionales. El panel crea la base de datos y deshace la instalación si algo falla.</p>
 
-    <h3 style="color:var(--text-primary);margin:1.25rem 0 0.5rem;font-size:16px"><i class="ti ti-bell" style="color:var(--accent)"></i> Notificaciones</h3>
-    <p>Recibe un aviso por <strong>Telegram</strong> y/o <strong>email</strong> cuando algo va mal: disco por encima del umbral, un servicio o contenedor ca&iacute;do (con aviso de recuperaci&oacute;n) y eventos de seguridad (bloqueo por fuerza bruta, inicio de sesi&oacute;n desde una IP nueva). Se configura en <strong>Ajustes &rarr; Notificaciones</strong>.</p>
-    <p><strong>No se despliega ning&uacute;n bot en el VPS:</strong> el panel solo env&iacute;a una petici&oacute;n a la API de Telegram cuando hace falta. No hay proceso que instalar ni que se pueda caer.</p>
-    <p><strong>Configurar Telegram:</strong></p>
-    <ol style="margin:0.5rem 0 0.5rem 1.5rem">
-      <li>En Telegram, abre <strong>@BotFather</strong> y env&iacute;a <code>/newbot</code>. Ponle un nombre y un usuario (que acabe en <code>bot</code>). Te dar&aacute; un <strong>token</strong> tipo <code>123456789:AAH...</code>.</li>
-      <li>Abre tu bot recién creado y pulsa <strong>/start</strong> (Telegram no deja que un bot te escriba si no le hablas primero).</li>
-      <li>En <strong>Ajustes &rarr; Notificaciones</strong>: activa Telegram, pega el token y pulsa <strong>Detectar chat</strong> (rellena tu Chat ID autom&aacute;ticamente). Elige los eventos, <strong>Guarda</strong> y pulsa <strong>Enviar prueba</strong>.</li>
+    <h3><i class="ti ti-database"></i> Bases de datos <span class="lv b">Básico</span></h3>
+    <p>Crea bases <strong>MySQL/MariaDB</strong> o <strong>PostgreSQL</strong>: el panel genera usuario y contraseña segura (guardada cifrada). En la lista puedes <strong>ver</strong> la contraseña (icono del ojo), <strong>cambiarla</strong>, <strong>probar la conexión</strong>, <strong>descargar</strong> una copia y <strong>restaurar</strong>. Conexión desde tu app: host <code>localhost</code>, puerto <code>3306</code> (MySQL) o <code>5432</code> (PostgreSQL).</p>
+    <p><strong>phpMyAdmin</strong> (puerto 8081) y <strong>Adminer</strong> (8082, también PostgreSQL) se instalan desde Plugins; desde aquí puedes darles un dominio con HTTPS.</p>
+
+    <h3><i class="ti ti-brand-docker"></i> Docker <span class="lv i">Intermedio</span></h3>
+    <p>Gestiona contenedores sin terminal: arrancar, parar, reiniciar, eliminar, <strong>logs</strong> en vivo y <strong>Detalles</strong> (salud, CPU, memoria, red, volúmenes).</p>
+    <ul>
+      <li><strong>Crear</strong> desde una imagen, compilando un <strong>Dockerfile</strong> o con plantillas (Node.js, Python, PHP, estático), con puertos, variables, <strong>volúmenes persistentes</strong> y dominio con HTTPS.</li>
+      <li><strong>Desde GitHub</strong> (también privados) con <strong>Actualizar desde Git</strong>, <strong>desde un ZIP</strong> y con editor de <strong>docker-compose</strong>.</li>
+    </ul>
+    <p class="warn">En un ZIP, el fichero debe llamarse <code>Dockerfile</code> (D mayúscula); el <code>docker-compose.yml</code> del ZIP se ignora y el <code>.env</code> no debe incluirse (las variables van en el formulario). Requiere Docker (Plugins).</p>
+
+    <h3><i class="ti ti-sitemap"></i> Workflows (n8n) <span class="lv i">Intermedio</span></h3>
+    <p>Pulsa <strong>Instalar n8n</strong> (requiere Docker) y verás la descarga en vivo. Abre n8n, crea tu cuenta, genera una <strong>API key</strong> en <em>Settings → API</em> y pégala aquí (se guarda cifrada). Desde el panel activas o desactivas workflows y revisas sus ejecuciones; se editan dentro de n8n.</p>
+
+    <h3><i class="ti ti-mail"></i> Correo <span class="lv i">Intermedio</span></h3>
+    <p>Tu propio servidor de correo con <strong>docker-mailserver</strong> (requiere Docker y ~1 GB de RAM).</p>
+    <ol>
+      <li><strong>Instalar</strong> → indica el hostname (<code>mail.tudominio.com</code>) → <strong>Guardar y emitir TLS</strong>. Si el DNS aún no apunta, funciona igual y queda «TLS pendiente».</li>
+      <li>Crea <strong>buzones</strong> y <strong>alias</strong>, genera el <strong>DKIM</strong> y usa <strong>📋 Copiar todo</strong> en «Ver registros DNS» (A, MX, SPF, DKIM, DMARC). El <strong>PTR</strong> se pide al proveedor del VPS.</li>
+      <li><strong>🔍 Comprobar</strong> revisa puerto 25, A, PTR, MX, SPF/DKIM/DMARC y listas negras, con la solución de cada caso.</li>
     </ol>
-    <p><strong>Configurar email (SMTP):</strong> debes rellenar los 4 campos clave (Host, Puerto 1-65535, Email remitente y Email destinatario). El puerto y la casilla &laquo;Conexi&oacute;n TLS directa&raquo; deben cuadrar:</p>
-    <ul style="margin:0.5rem 0 0.5rem 1.5rem">
-      <li>Puerto <strong>587</strong> &rarr; casilla <strong>desmarcada</strong> (STARTTLS, lo m&aacute;s compatible).</li>
-      <li>Puerto <strong>465</strong> &rarr; casilla <strong>marcada</strong> (TLS directo).</li>
+    <ul>
+      <li><strong>Relay SMTP:</strong> si tu VPS bloquea el puerto 25, envía por Brevo, SendGrid, Mailgun, Amazon SES o Gmail.</li>
+      <li><strong>✉️ Enviar prueba</strong> (usa una dirección de mail-tester.com para ver tu nota), <strong>Webmail Roundcube</strong>, y clientes con IMAP <code>993</code> (SSL) y SMTP <code>587</code> (STARTTLS), usuario = email completo.</li>
     </ul>
-    <p><strong>Proveedores habituales:</strong></p>
-    <ul style="margin:0.5rem 0 0.5rem 1.5rem">
-      <li><strong>Hostinger Mail:</strong> host <code>smtp.hostinger.com</code>, puerto <code>465</code>, casilla SSL/TLS marcada. Usuario y Remitente: <code>tu-cuenta@tudominio.com</code>.</li>
-      <li><strong>Gmail:</strong> host <code>smtp.gmail.com</code>, puerto <code>587</code>, casilla desmarcada. Usuario y Remitente son tu dirección de Gmail, y la contraseña debe ser una <strong>contraseña de aplicación</strong> de 16 caracteres (Google &rarr; Seguridad &rarr; Verificación en 2 pasos &rarr; Contraseñas de aplicaciones).</li>
-      <li><strong>Outlook / Office 365:</strong> host <code>smtp.office365.com</code>, puerto <code>587</code>, casilla desmarcada.</li>
+    <p class="warn">En <strong>Cloudflare</strong>, el registro A del correo debe ir en gris (DNS only) y desactiva Email Routing. Sin PTR, DKIM y DMARC correctos, los correos pueden ir a spam.</p>
+
+    <h3><i class="ti ti-database-export"></i> Copias de seguridad <span class="lv b">Básico</span></h3>
+    <ul>
+      <li><strong>Crear backup ahora</strong> (completo) o por recurso: bases de datos, sitios, apps y configuración del panel. Cada copia es un <code>.tar.gz</code> descargable.</li>
+      <li><strong>Programación</strong> diaria o semanal con hora y retención (<strong>Guardar programación</strong>).</li>
+      <li><strong>Restaurar</strong> todo o solo una pieza; antes de sobrescribir se guarda una copia de lo que se va a reemplazar.</li>
+      <li><strong>Destino remoto</strong> (S3-compatible o SFTP, con rclone desde Plugins), con subida automática y <strong>cifrado</strong> opcional.</li>
     </ul>
-    <p><strong>Solución al error <em>"Config SMTP incompleta o no válida"</em>:</strong> Este error indica que falta algún campo o que los emails ingresados no tienen un formato válido (<code>usuario@dominio.com</code>). Comprueba que has escrito tanto el email de salida (Remitente) como el email de recepción (Destinatario).</p>
-    <p><strong>Aviso importante:</strong> si el VPS entero se cae, nada dentro de &eacute;l puede avisarte. Para ese caso usa un monitor externo (UptimeRobot, o un Uptime Kuma en otro servidor).</p>
+    <p class="warn">Las copias locales incluyen el <code>.env</code> del panel y los volcados de las bases de datos sin cifrar. Si activas el cifrado remoto, guarda la contraseña <strong>fuera del VPS</strong>.</p>
+
+    <h3><i class="ti ti-clock-play"></i> Tareas programadas <span class="lv i">Intermedio</span></h3>
+    <p>Crea tareas con un <strong>constructor guiado</strong> (cada minuto, hora, día, semana, mes) o en modo <strong>Avanzado</strong> con los cinco campos cron validados (minuto 0-59, hora 0-23, día 1-31, mes 1-12, día de la semana 0-7). Puedes activarlas o pausarlas, editarlas, borrarlas, <strong>Ejecutar ahora</strong> (salida en vivo, máx. 10 min) y ver su <strong>log</strong>. Una tarea nunca se ejecuta dos veces a la vez.</p>
+    <h4>Historial de cambios <span class="nv">2.10</span></h4>
+    <p>Cada vez que creas, editas, pausas/activas o borras una tarea queda en <strong>Historial de cambios</strong>. <strong>Deshacer</strong> la deja como estaba justo antes: recrea una tarea borrada con su log o borra una creada por error. Deshacer también se registra, así que puedes rehacer. El panel solo toca sus propias tareas.</p>
+
+    <h3><i class="ti ti-folders"></i> Archivos <span class="lv b">Básico</span></h3>
+    <p>Explorador del servidor: navega, crea, renombra, borra, <strong>sube arrastrando</strong> (con progreso), descarga, comprime y descomprime, y <strong>edita</strong> ficheros de texto con guardado seguro y vista previa de HTML. Webs en <code>/var/www/&lt;dominio&gt;/public/</code>, apps en <code>/var/www/&lt;nombre&gt;/</code>.</p>
+
+    <h3><i class="ti ti-shield-lock"></i> Firewall UFW <span class="lv i">Intermedio</span></h3>
+    <p>Activa, desactiva o recarga el firewall, cambia la política por defecto y crea reglas <strong>ALLOW</strong>, <strong>DENY</strong>, <strong>REJECT</strong> o <strong>LIMIT</strong> por puerto o rango. Cada cambio queda en la auditoría.</p>
+    <p class="warn">Mantén abiertos el <strong>22</strong> (SSH) y el <strong>8080</strong> (panel) o te quedarás fuera. Las webs necesitan el 80 y el 443.</p>
+
+    <h3><i class="ti ti-puzzle"></i> Plugins <span class="lv b">Básico</span></h3>
+    <div class="tw"><table>
+      <tr><th>Plugin</th><th>Para qué</th></tr>
+      <tr><td>Docker</td><td>Contenedores, catálogo, n8n y correo.</td></tr>
+      <tr><td>phpMyAdmin / Adminer</td><td>Gestionar bases de datos desde el navegador (puertos 8081 / 8082).</td></tr>
+      <tr><td>Redis</td><td>Caché en memoria.</td></tr>
+      <tr><td>Fail2Ban</td><td>Bloquea IPs que intentan adivinar contraseñas (recomendado).</td></tr>
+      <tr><td>Composer</td><td>Dependencias de proyectos PHP.</td></tr>
+      <tr><td>Certbot</td><td>Certificados SSL (viene instalado).</td></tr>
+      <tr><td>rclone</td><td>Copias de seguridad a S3 o SFTP.</td></tr>
+    </table></div>
+
+    <h3><i class="ti ti-settings"></i> Ajustes y seguridad de la cuenta <span class="lv b">Básico</span></h3>
+    <ul>
+      <li><strong>Contraseña</strong> (mínimo 8 caracteres; mejor larga y única) y <strong>2FA (TOTP)</strong> con Google Authenticator, Authy o similar.</li>
+      <li><strong>Passkeys</strong> <span class="nv">2.6</span>: entra con huella, Face ID, PIN o llave de seguridad sin contraseña (<strong>Añadir passkey</strong>; requiere HTTPS).</li>
+      <li><strong>Recordar dispositivo</strong> <span class="nv">2.4</span>: 30 días sin volver a escribir la contraseña; revócalos en <strong>Dispositivos recordados</strong>.</li>
+      <li><strong>Recuperación:</strong> email y pregunta de seguridad para recuperar el acceso (<strong>Guardar recuperación</strong>).</li>
+      <li><strong>Acerca de:</strong> versión instalada y botón <strong>Actualizar</strong> cuando hay una nueva (con copia de seguridad y vuelta atrás automática si algo falla).</li>
+    </ul>
+    <h4>Desde la consola del servidor</h4>
+    <ul>
+      <li><code>sudo txpl reset-password</code> — restablecer la contraseña olvidada.</li>
+      <li><code>sudo txpl panel:ssl panel.tudominio.com</code> — abrir el panel en tu dominio con HTTPS (antes, registro A hacia la IP del VPS).</li>
+      <li><code>sudo txpl update</code> / <code>sudo txpl update:check</code> — actualizar o ver qué cambiaría.</li>
+      <li>La configuración principal está en <code>/opt/txpl/.env</code> (<code>TXPL_PORT</code>, <code>JWT_SECRET</code>, <code>SSL_EMAIL</code>, <code>TXPL_ORIGIN</code>…); tras cambiarla, <code>sudo txpl restart</code>.</li>
+    </ul>
+
+    <h3><i class="ti ti-bell"></i> Notificaciones <span class="lv b">Básico</span></h3>
+    <p>Avisos por <strong>Telegram</strong> y/o <strong>email</strong> (en <strong>Ajustes → Notificaciones</strong>) cuando: el disco supera el umbral o <strong>se llenará en menos de 7 días</strong> <span class="nv">2.9</span>, un servicio o contenedor cae (y cuando se recupera), un certificado está a 15, 7 o 1 día de caducar, hay PHP sin parchear, o hay un evento de seguridad (IP bloqueada, acceso desde IP nueva).</p>
+    <h4>Telegram</h4>
+    <ol>
+      <li>En Telegram, <strong>@BotFather</strong> → <code>/newbot</code> → guarda el <strong>token</strong>.</li>
+      <li>Abre tu bot y pulsa <strong>/start</strong>.</li>
+      <li>Aquí: activa Telegram, pega el token, pulsa <strong>Detectar chat</strong>, elige los eventos, <strong>Guardar notificaciones</strong> y <strong>Enviar prueba</strong>.</li>
+    </ol>
+    <p>El bot responde a <code>/menu</code> con botones de <strong>Resumen, Servicios, Recursos, Docker, SSL, Conexiones y Errores</strong> (solo lectura, solo tu chat). Con el interruptor de <strong>aprobación de inicios de sesión</strong> <span class="nv">2.5</span>, un acceso desde una IP nueva te llega con <strong>Aprobar / Denegar</strong>.</p>
+    <h4>Email (SMTP)</h4>
+    <p>Rellena Host, Puerto, Email remitente y Email destinatario. Puerto <strong>587</strong> con la casilla TLS directa <strong>desmarcada</strong>, o <strong>465</strong> <strong>marcada</strong>. Ejemplos: Gmail <code>smtp.gmail.com:587</code> con contraseña de aplicación; Outlook <code>smtp.office365.com:587</code>; Hostinger <code>smtp.hostinger.com:465</code>. Si sale «Config SMTP incompleta o no válida», revisa que estén los cuatro campos y el formato de los emails.</p>
+    <p class="tip">Si el VPS entero se apaga no puede avisarte: para eso usa un monitor externo (UptimeRobot o Uptime Kuma en otro servidor).</p>
+
+    <h3><i class="ti ti-robot"></i> IA y MCP <span class="lv a">Avanzado</span></h3>
+    <p>En <strong>Ajustes → Tokens de API</strong> creas accesos para que una IA como Claude consulte o gestione el servidor sin tu contraseña. Ámbitos: <strong>Solo lectura</strong>, <strong>Lectura y acciones</strong> (reiniciar apps y contenedores, copias, renovar SSL) y <strong>Control total</strong> (incluye comandos como root; exige activar el interruptor «Control total de IA» y caduca en 7 o 30 días). El token se muestra una sola vez y cada acción queda en la auditoría. El botón <strong>ⓘ</strong> de la barra superior explica cómo instalar el servidor MCP en tu ordenador.</p>
+
+    <h3><i class="ti ti-lifebuoy"></i> Problemas frecuentes</h3>
+    <div class="tw"><table>
+      <tr><th>Problema</th><th>Qué hacer</th></tr>
+      <tr><td>El dominio no muestra la web</td><td>Comprueba que los registros A apuntan a este servidor (<code>dig +short tudominio.com</code>), borra AAAA antiguos y espera la propagación.</td></tr>
+      <tr><td>Error 502</td><td>La app no está en marcha o no escucha en su puerto: mira sus logs y prueba <strong>Redesplegar</strong>.</td></tr>
+      <tr><td>Una actualización rompió la app</td><td><strong>Git / Webhook → Versiones anteriores → Volver a esta</strong>.</td></tr>
+      <tr><td>He estropeado el .env o una tarea</td><td><strong>.env → Versiones anteriores → Restaurar</strong> o <strong>Tareas programadas → Historial de cambios → Deshacer</strong>.</td></tr>
+      <tr><td>Disco lleno</td><td>Revisa el Historial, la retención de copias, logs grandes, imágenes de Docker y <code>/var/www/.txpl-releases/</code>.</td></tr>
+      <tr><td>No llegan los avisos</td><td>En Telegram pulsa /start en tu bot antes de Detectar chat; en Gmail usa una contraseña de aplicación.</td></tr>
+    </table></div>
+    <p>¿Algo más? Abre un <a href="https://github.com/tecxion/tecxpanel/issues" target="_blank" rel="noopener">issue en GitHub</a> con el texto del error (nunca pegues contraseñas ni tokens).</p>
   </div>
 </div>
