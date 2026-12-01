@@ -17,8 +17,10 @@ const { runSafe } = require('../lib/helpers');
 const { runShellTail } = require('../lib/common/run');
 const { cpuPercent, memInfo } = require('../lib/websocket'); // reutilizamos los cálculos del WS
 const { ALLOWED_SERVICES, ALLOWED_SVC_ACTIONS } = require('../lib/validators');
-const { audit } = require('../database');
+const { audit, queries } = require('../database');
 const updater = require('../lib/update/engine');
+const { RANGES, downsample } = require('../lib/metrics');
+const { diskForecast } = require('../lib/metrics/engine');
 
 const router = express.Router();
 
@@ -49,6 +51,25 @@ async function diskInfo() {
 router.get('/stats', wrap(async (req, res) => {
   const [cpu, disk] = await Promise.all([cpuPercent(), diskInfo()]);
   ok(res, { cpu, memory: memInfo(), disk, os: osInfo() });
+}));
+
+// GET /api/system/metrics?range=1d|7d|30d — historial (muestras cada 5 min) reducido a
+// ≤240 puntos [ts, cpu%, ram%, disco%], previsión de llenado del disco y peticiones por sitio.
+router.get('/metrics', wrap(async (req, res) => {
+  const range = RANGES[req.query.range] ? req.query.range : '1d';
+  const since = Math.floor(Date.now() / 1000) - RANGES[range];
+  const points = downsample(queries.listMetricsSince.all(since).map((r) => [
+    r.ts, r.cpu, r.mem, r.disk_total ? Math.round((r.disk_used / r.disk_total) * 1000) / 10 : null,
+  ]), 240);
+  const byDomain = new Map();
+  for (const r of queries.listSiteRequestsSince.all(since)) {
+    if (!byDomain.has(r.domain)) byDomain.set(r.domain, []);
+    byDomain.get(r.domain).push([r.hour, r.count]);
+  }
+  const sites = [...byDomain].map(([domain, rows]) => ({
+    domain, total: rows.reduce((a, r) => a + r[1], 0), points: downsample(rows, 48, 'sum'),
+  })).sort((a, b) => b.total - a.total);
+  ok(res, { range, points, forecast: diskForecast(), sites });
 }));
 
 // GET /api/system/services — Estado (activo/parado) de los servicios clave.

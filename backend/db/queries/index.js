@@ -34,6 +34,7 @@ const apitokens  = require('./apitokens');
 const panelflags = require('./panelflags');
 const devices    = require('./devices');
 const passkeys   = require('./passkeys');
+const metrics    = require('./metrics');
 
 // Agrupa sin mutar los módulos origen (Object.assign shallow).
 const queries = Object.assign(
@@ -55,7 +56,8 @@ const queries = Object.assign(
   apitokens,
   panelflags,
   devices,
-  passkeys
+  passkeys,
+  metrics
 );
 
 module.exports = queries;

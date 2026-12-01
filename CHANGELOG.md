@@ -8,6 +8,11 @@ Versionado `MAYOR.MENOR.PARCHE`, empezando en 2.0.0:
 Para publicar una versión: editar `VERSION` y `package.json`, añadir su sección aquí
 (`## X.Y.Z — fecha`) y hacer push a `main`. Los paneles detectan el cambio de `VERSION`.
 
+## 2.9.0 — 2026-12-01
+
+- **Historial de métricas**: el panel guarda cada 5 min CPU, RAM y disco (30 días, tabla `metrics`) y cuenta las peticiones de cada sitio/app con dominio leyendo su `access.log` de Nginx (por hora, tabla `site_requests`; empieza a contar desde que arranca el panel). Tarjeta «Historial» en el panel principal con 24 h / 7 días / 30 días, medias y máximos y los sitios con más tráfico. Ruta `GET /api/system/metrics`.
+- **Alerta de tendencia del disco**: si, al ritmo de los últimos 7 días, el disco se llena en menos de una semana, avisa por Telegram/email (va con el evento de disco de Notificaciones) y lo muestra en rojo en el panel.
+
 ## 2.8.0 — 2026-12-01
 
 - **Versiones de apps y vuelta atrás instantánea**: antes de cada actualización desde Git (botón «Sincronizar y desplegar» o webhook) se copia la versión actual a `<base>/.txpl-releases/<app>/`. La app sigue sirviendo la versión vieja mientras se instala y compila; si algo falla se vuelve sola a la copia y no queda rota. En la ventana Git de la app, «Versiones anteriores» permite volver a cualquiera al instante (sin reinstalar ni compilar); la versión que se deja también se guarda y el `.env` se conserva. Se guardan las 4 últimas; un despliegue a la vez por app.

@@ -34,6 +34,30 @@
   </div>
 </div>
 
+<div class="card" style="margin-bottom:1rem">
+  <div class="card-header">
+    <div class="card-title"><i class="ti ti-chart-line"></i> Historial</div>
+    <div id="history-ranges" style="display:flex;gap:4px">
+      <button class="btn btn-sm btn-primary" data-range="1d" onclick="loadMetricsHistory('1d')">24 h</button>
+      <button class="btn btn-sm" data-range="7d" onclick="loadMetricsHistory('7d')">7 días</button>
+      <button class="btn btn-sm" data-range="30d" onclick="loadMetricsHistory('30d')">30 días</button>
+    </div>
+  </div>
+  <div style="display:flex;flex-wrap:wrap;gap:1rem">
+    <div style="flex:2 1 320px;min-width:0">
+      <canvas id="history-chart" style="width:100%;height:160px;display:block"></canvas>
+      <div id="history-legend" style="font-size:11.5px;color:var(--text-muted);margin-top:8px"></div>
+      <div id="history-forecast" style="font-size:12.5px;margin-top:6px"></div>
+    </div>
+    <div class="table-wrap" style="flex:1 1 240px;min-width:0">
+      <table>
+        <thead><tr><th>Sitio</th><th style="text-align:right">Peticiones</th></tr></thead>
+        <tbody id="history-sites"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
 <div class="overview-grid">
   <div class="card">
     <div class="card-header">

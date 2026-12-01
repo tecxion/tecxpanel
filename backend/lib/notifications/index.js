@@ -41,6 +41,7 @@ const resourceKey = {
   service: (name) => `service:${name}`,
   container: (name) => `container:${name}`,
   php: () => 'php:patch',
+  diskTrend: () => 'trend:disk',
 };
 
 // ── Transiciones de estado (anti-flapping + reintento) ───────────
@@ -108,6 +109,8 @@ function buildStatusEvent({ key, event, hostname, since, detail }) {
   let title;
   if (type === 'disk') {
     title = event === 'down' ? 'Disco por encima del umbral' : 'Disco de nuevo bajo el umbral';
+  } else if (type === 'trend') {
+    title = event === 'down' ? 'El disco se llenará pronto' : 'El disco ya no va camino de llenarse';
   } else if (type === 'php') {
     title = event === 'down' ? 'PHP sin parchear (php2shell)' : 'PHP parcheado';
   } else if (type === 'service') {

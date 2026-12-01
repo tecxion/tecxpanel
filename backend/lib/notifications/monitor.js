@@ -18,6 +18,8 @@ const { applyTick, resourceKey, buildStatusEvent, applySslThreshold, buildSslExp
 const { dispatch } = require('./executor');
 const { parseCertbotCertificates } = require('../ssl');
 const phpEngine = require('../php/engine');
+const { diskForecast } = require('../metrics/engine');
+const { trendDetail } = require('../metrics');
 
 const TICK_MS = 60_000;
 const WATCHED_SERVICES = ['nginx', 'mysql', 'postgresql', 'redis', 'ssh'];
@@ -91,6 +93,15 @@ async function checkPhp() {
   }];
 }
 
+// Tendencia del disco: avisa si, al ritmo de los últimos 7 días, se llena en menos de una semana.
+// Sin historial suficiente (o disco que no crece) cuenta como 'ok'.
+const TREND_DAYS = 7;
+function checkDiskTrend() {
+  const f = diskForecast();
+  const down = !!f && f.daysToFull < TREND_DAYS;
+  return [{ key: resourceKey.diskTrend(), status: down ? 'down' : 'ok', detail: down ? trendDetail(f) : null }];
+}
+
 // Contenedores gestionados por el panel (txpl-*): n8n, mail…
 async function checkContainers() {
   const list = await dockerGet('/containers/json?all=1');
@@ -155,7 +166,7 @@ async function tick() {
     const now = new Date().toISOString();
 
     const checks = [];
-    if (cfg.ev_disk_enabled) checks.push(...await checkDisk(cfg.ev_disk_threshold));
+    if (cfg.ev_disk_enabled) checks.push(...await checkDisk(cfg.ev_disk_threshold), ...checkDiskTrend());
     if (cfg.ev_services_enabled) {
       checks.push(...await checkServices());
       checks.push(...await checkContainers());

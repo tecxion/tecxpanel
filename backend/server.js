@@ -126,6 +126,9 @@ setupWebSockets(server, verifyToken);
 const { startMonitor } = require('./lib/monitor');
 startMonitor();
 
+// Historial de métricas (CPU/RAM/disco y peticiones por sitio, cada 5 min, 30 días).
+require('./lib/metrics/engine').startMetrics();
+
 // Bot interactivo de Telegram (menú de consulta de estado, long-polling).
 // Solo lectura; sin token/chat configurado se queda inactivo. Ver lib/notifications/bot.js.
 const { startBot } = require('./lib/notifications/bot');

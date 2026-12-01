@@ -137,6 +137,7 @@ async function loadDashboard() {
     req('GET', '/system/ip').catch(() => null),
     req('GET', '/system/versions').catch(() => null),
   ]);
+  loadMetricsHistory(historyRange);
   if (!data) return;
 
   // Disco: tarjeta principal muestra "/" y debajo listamos el resto si los hay.
@@ -179,6 +180,64 @@ async function loadDashboard() {
       <div style="font-size:14px;font-weight:600">${esc(String(i.value))}</div>
     </div>
   `).join('');
+}
+
+// ── Historial (muestras cada 5 min guardadas 30 días) ─────────
+let historyRange = '1d';
+const HISTORY_SERIES = [
+  { label: 'CPU', color: 'rgba(232, 160, 32, 1)' },
+  { label: 'RAM', color: 'rgba(90, 200, 250, 1)' },
+  { label: 'Disco', color: 'rgba(80, 200, 120, 1)' },
+];
+
+// drawHistory: líneas CPU/RAM/disco (0-100 %) sobre el eje de tiempo real.
+function drawHistory(points) {
+  const canvas = document.getElementById('history-chart');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const w = canvas.clientWidth, h = canvas.clientHeight, dpr = window.devicePixelRatio || 1;
+  canvas.width = w * dpr; canvas.height = h * dpr; ctx.scale(dpr, dpr);
+  ctx.clearRect(0, 0, w, h);
+  ctx.strokeStyle = 'rgba(128,128,128,0.15)'; ctx.lineWidth = 1;
+  for (const p of [25, 50, 75]) { const y = h - (p / 100) * h; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+  if (points.length < 2) return;
+  const t0 = points[0][0], span = (points[points.length - 1][0] - t0) || 1;
+  HISTORY_SERIES.forEach((s, k) => {
+    ctx.beginPath();
+    let started = false;
+    for (const p of points) {
+      const v = p[k + 1];
+      if (v == null) continue;
+      const x = ((p[0] - t0) / span) * w, y = h - (v / 100) * (h - 4) - 2;
+      started ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+      started = true;
+    }
+    ctx.strokeStyle = s.color; ctx.lineWidth = 1.5; ctx.stroke();
+  });
+}
+
+// loadMetricsHistory: pinta el historial, la previsión del disco y las peticiones por sitio.
+async function loadMetricsHistory(range) {
+  historyRange = range;
+  document.querySelectorAll('#history-ranges .btn').forEach((b) => b.classList.toggle('btn-primary', b.dataset.range === range));
+  const d = await req('GET', `/system/metrics?range=${range}`).catch(() => null);
+  if (!d) return;
+  const pts = d.points || [];
+  drawHistory(pts);
+  const avg = (k) => { const v = pts.map((p) => p[k]).filter((x) => x != null); return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : '—'; };
+  const max = (k) => { const v = pts.map((p) => p[k]).filter((x) => x != null); return v.length ? Math.round(Math.max(...v)) : '—'; };
+  document.getElementById('history-legend').innerHTML = pts.length
+    ? HISTORY_SERIES.map((s, k) => `<span style="display:inline-flex;align-items:center;gap:5px;margin-right:14px"><span style="width:10px;height:3px;background:${s.color};display:inline-block"></span>${s.label}: media ${avg(k + 1)}% · máx ${max(k + 1)}%</span>`).join('')
+    : 'Aún no hay datos: se guarda una muestra cada 5 minutos.';
+  const f = d.forecast;
+  document.getElementById('history-forecast').innerHTML = f
+    ? `<i class="ti ti-trending-up"></i> El disco crece ${fmtBytes(f.perDay)}/día: se llenaría en unos <strong>${Math.round(f.daysToFull)} días</strong>.`
+    : '<i class="ti ti-check"></i> El disco no va camino de llenarse.';
+  document.getElementById('history-forecast').style.color = f && f.daysToFull < 7 ? 'var(--red)' : 'var(--text-muted)';
+  const sites = d.sites || [];
+  document.getElementById('history-sites').innerHTML = sites.length
+    ? sites.slice(0, 10).map((s) => `<tr><td>${esc(s.domain)}</td><td style="text-align:right">${s.total.toLocaleString()}</td></tr>`).join('')
+    : '<tr><td colspan="2" style="text-align:center;color:var(--text-muted)">Sin peticiones registradas en este periodo.</td></tr>';
 }
 
 // ── Services ──────────────────────────────────────────────────
@@ -241,4 +300,5 @@ async function loadProcesses() {
 
 Object.assign(window, {
   connectStatsWS, disconnectStatsWS, drawSparkline, loadDashboard, loadProcesses, loadServices, svcAction,
+  loadMetricsHistory,
 });
