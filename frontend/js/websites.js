@@ -39,10 +39,12 @@ async function loadWebsites() {
     const isProxy = s.type === 'proxy';
     const typeLabel = typeInfo.icon + ' ' + typeInfo.text + (s.php_version ? ` ${esc(s.php_version)}` : '') + (isProxy ? ` :${s.proxy_port}` : '');
     const sitePath = `/var/www/${s.domain}/public`;
+    const prod = s.staging_of ? data.find((x) => x.id === s.staging_of) : null;
     return `
     <tr>
       <td>
         <span class="domain-pill">${domainLabel}</span>
+        ${s.staging_of ? `<span class="badge badge-amber" title="Copia de pruebas: no la indexan los buscadores">🧪 Staging${prod ? ' de ' + esc(prod.domain) : ''}</span>` : ''}
         ${isProxy ? '' : `<div style="font-size:10px;color:var(--text-muted);font-family:var(--mono);margin-top:4px" title="Ruta física de los archivos">${esc(sitePath)}</div>`}
       </td>
       <td><span class="badge badge-purple">${typeLabel}</span></td>
@@ -61,6 +63,9 @@ async function loadWebsites() {
           <button class="btn btn-sm" onclick="viewVhost(${s.id})" title="Ver configuración Nginx"><i class="ti ti-file-code"></i></button>
           <button class="btn btn-sm" onclick="rebuildVhost(${s.id}, event)" title="Regenerar configuración Nginx (útil tras cambiar versión de PHP)"><i class="ti ti-refresh"></i></button>
           ${!isPort && !s.ssl ? `<button class="btn btn-sm" onclick="installSiteSsl(${s.id}, '${esc(s.domain)}', event)" title="Instalar certificado Let's Encrypt">🔒 SSL</button>` : ''}
+          ${!isProxy && !s.staging_of ? `<button class="btn btn-sm" onclick="openStagingModal(${s.id}, '${esc(s.domain)}', ${isPort})" title="Crear una copia de pruebas (staging)">🧪 Staging</button>` : ''}
+          ${s.staging_of && prod ? `<button class="btn btn-sm btn-primary" onclick="publishStaging(${s.id}, '${esc(prod.domain)}', event)" title="Copiar los ficheros de este staging a ${esc(prod.domain)}"><i class="ti ti-upload"></i> Publicar</button>` : ''}
+          ${s.can_undo_publish ? `<button class="btn btn-sm" onclick="undoPublish(${s.id}, '${esc(s.domain)}', event)" title="Volver a como estaba antes de la última publicación"><i class="ti ti-arrow-back-up"></i></button>` : ''}
           <button class="btn btn-sm btn-danger" onclick="deleteWebsite(${s.id})" title="Eliminar sitio"><i class="ti ti-trash"></i></button>
         </div>
       </td>
@@ -491,10 +496,91 @@ async function redeployApp(id, name) {
   loadApps();
 }
 
+// ── Staging ───────────────────────────────────────────────────
+// openStagingModal: formulario para crear una copia de pruebas de un sitio.
+async function openStagingModal(id, domain, isPort) {
+  const info = await req('GET', `/websites/${id}/staging-info`);
+  if (!info || info.error) { toast(info?.error || 'No se pudo leer el sitio', 'error'); return; }
+  let mod = document.getElementById('staging-modal');
+  if (!mod) { mod = document.createElement('div'); mod.id = 'staging-modal'; mod.className = 'modal-overlay'; document.body.appendChild(mod); }
+  const suggested = isPort ? `${domain}-staging` : `staging.${domain}`;
+  const dbOptions = info.databases.map((d) => `<option value="${d.id}" ${info.detected && info.detected.id === d.id ? 'selected' : ''}>${esc(d.name)} (${esc(d.type)})</option>`).join('');
+  mod.innerHTML = `
+    <div class="modal" style="max-width:560px">
+      <div class="modal-header">
+        <div class="modal-title">🧪 Crear staging de ${esc(domain)}</div>
+        <button class="btn btn-sm" onclick="document.getElementById('staging-modal').classList.remove('open')"><i class="ti ti-x"></i></button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size:12.5px;color:var(--text-muted);margin-top:0">Una copia para probar cambios sin tocar la web real. Tendrá los mismos ficheros, tipo y versión de PHP, y los buscadores no la indexarán. Cuando esté lista, pulsa <strong>Publicar</strong> en el staging.</p>
+        <div class="form-group">
+          <label>${isPort ? 'Nombre del staging (se servirá por IP:puerto)' : 'Dominio del staging'}</label>
+          <input type="text" id="staging-domain" value="${esc(suggested)}">
+          ${isPort ? '' : '<div style="font-size:11px;color:var(--text-muted);margin-top:4px">Crea antes en tu DNS un registro A para este nombre apuntando a la IP del servidor.</div>'}
+        </div>
+        <div class="form-group">
+          <label><input type="checkbox" id="staging-db-on" ${info.detected ? 'checked' : ''} ${info.databases.length ? '' : 'disabled'}> Copiar también la base de datos</label>
+          <select id="staging-db" style="margin-top:6px" ${info.databases.length ? '' : 'disabled'}>${dbOptions || '<option>No hay bases de datos registradas</option>'}</select>
+          <div style="font-size:11px;color:var(--text-muted);margin-top:4px">${info.wordpress
+            ? 'WordPress detectado: el staging usará su propia copia de la base de datos y su propio dominio (se ajusta wp-config.php solo).'
+            : 'Se crea una base nueva con su propio usuario; tendrás que poner sus datos en la configuración del staging.'}
+            Sin copiar la base de datos, el staging usaría la de producción: los cambios que hagas en él afectarían a la web real.</div>
+        </div>
+        <pre id="staging-result" style="display:none;white-space:pre-wrap;font-size:12px;padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius-sm)"></pre>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" onclick="document.getElementById('staging-modal').classList.remove('open')">Cerrar</button>
+        <button class="btn btn-primary" id="staging-create-btn" onclick="createStaging(${id}, ${isPort}, event)"><i class="ti ti-copy"></i> Crear staging</button>
+      </div>
+    </div>`;
+  mod.classList.add('open');
+}
+
+async function createStaging(id, isPort, evt) {
+  const btn = evt?.currentTarget;
+  const out = document.getElementById('staging-result');
+  const body = { domain: document.getElementById('staging-domain').value.trim(), usePort: !!isPort };
+  if (document.getElementById('staging-db-on').checked) body.database_id = +document.getElementById('staging-db').value;
+  if (btn) btn.disabled = true;
+  out.style.display = ''; out.style.color = ''; out.textContent = 'Copiando ficheros' + (body.database_id ? ' y base de datos' : '') + '…';
+  const r = await req('POST', `/websites/${id}/staging`, body);
+  if (btn) btn.disabled = false;
+  if (!r?.success) { out.style.color = 'var(--red)'; out.textContent = r?.error || 'No se pudo crear el staging'; return; }
+  let msg = `✓ Staging creado: ${r.port ? 'puerto ' + r.port : r.domain}`;
+  if (r.database) {
+    msg += `\n\nBase de datos copiada: ${r.database.name}\nUsuario: ${r.database.user}\nContraseña: ${r.database.password}`;
+    msg += r.database.wpConfigUpdated ? '\n\nwp-config.php ya apunta a la copia.' : '\n\nPon estos datos en la configuración del staging (.env, config.php…).';
+  }
+  if (!r.port) msg += '\n\nCuando el DNS apunte aquí, emite su SSL desde la lista.';
+  out.textContent = msg;
+  document.getElementById('staging-create-btn').style.display = 'none';
+  loadWebsites();
+}
+
+async function publishStaging(id, prodDomain, evt) {
+  if (!confirm(`¿Publicar este staging en ${prodDomain}?\n\nSe copiarán sus ficheros a producción. Producción conserva su wp-config.php, su .env y sus subidas. La base de datos de producción NO se toca. Podrás deshacerlo.`)) return;
+  const btn = evt?.currentTarget; if (btn) btn.disabled = true;
+  const r = await req('POST', `/websites/${id}/publish`);
+  if (btn) btn.disabled = false;
+  if (r?.success) toast(`Publicado en ${r.production}${r.kept?.length ? ' (conservado: ' + r.kept.join(', ') + ')' : ''}`, 'success');
+  else toast(r?.error || 'No se pudo publicar', 'error');
+  loadWebsites();
+}
+
+async function undoPublish(id, domain, evt) {
+  if (!confirm(`¿Deshacer la última publicación en ${domain}? Volverá a los ficheros de antes (repetirlo la rehace).`)) return;
+  const btn = evt?.currentTarget; if (btn) btn.disabled = true;
+  const r = await req('POST', `/websites/${id}/publish/undo`);
+  if (btn) btn.disabled = false;
+  if (r?.success) toast('Publicación deshecha', 'success'); else toast(r?.error || 'No se pudo deshacer', 'error');
+  loadWebsites();
+}
+
 Object.assign(window, {
   createWebsite, deleteWebsite, installSiteSsl, loadWebsites,
   togglePhpVersion, loadPhpVersions, toggleSiteMode, openNewSiteModal,
   rebuildVhost, viewVhost, openSiteFiles, gitPullSite, copySiteWebhook,
   sourceFieldsHtml, toggleSrc, readSource, uploadSource,
   openDeployWizard, submitDeploy, streamDeploy, redeployApp,
+  openStagingModal, createStaging, publishStaging, undoPublish,
 });

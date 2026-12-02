@@ -296,7 +296,7 @@ router.get('/zones/:zone/delegation', wrap(async (req, res) => {
 }));
 
 // Reutilizados por routes/mail.js para publicar los registros de correo
-// en la zona del panel (patrón export mysqlExec de databases.js).
+// en la zona del panel (patrón de lib/databases/engine).
 module.exports = router;
 module.exports.pdnsApi = pdnsApi;
 module.exports.getDnsConnectedConfig = getConnectedConfig;

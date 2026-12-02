@@ -12,4 +12,5 @@ module.exports = {
   getMaxListenPort:   db.prepare('SELECT MAX(listen_port) as maxPort FROM websites'),
   setWebsiteSsl:      db.prepare('UPDATE websites SET ssl = 1 WHERE id = ?'),
   deleteWebsite:      db.prepare('DELETE FROM websites WHERE id = ?'),
+  setWebsiteStagingOf: db.prepare('UPDATE websites SET staging_of = ? WHERE id = ?'),
 };

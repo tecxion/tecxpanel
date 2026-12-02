@@ -105,7 +105,7 @@ function findFreePort(start = 8100) {
 // de Docker (172.17.%). Registra en la tabla databases (contraseña cifrada)
 // para que aparezca en la página Bases de datos y entre en los backups.
 async function ensureDatabase(appId, write) {
-  const { mysqlExec } = require('../routes/databases');
+  const { mysqlExec } = require('../databases/engine');
   const name = `txpl_${appId.replace(/-/g, '_')}`;
   if (queries.getDatabaseByName.get(name)) {
     const err = new Error(`La base de datos ${name} ya existe. Bórrala primero o desinstala la app anterior.`);
@@ -142,7 +142,7 @@ async function ensureDatabase(appId, write) {
 // Borra la DB creada durante un rollback (best-effort, nunca lanza).
 async function dropDatabase(name) {
   try {
-    const { mysqlExec } = require('../routes/databases');
+    const { mysqlExec } = require('../databases/engine');
     await mysqlExec(`DROP DATABASE IF EXISTS \`${name}\`;`);
     await mysqlExec(`DROP USER IF EXISTS '${name}'@'localhost';`);
     await mysqlExec(`DROP USER IF EXISTS '${name}'@'172.17.%';`);
@@ -156,7 +156,7 @@ async function dropDatabase(name) {
 // fichero de config que lo abre también a la IP del bridge de Docker y
 // reinicia MySQL. UFW sigue bloqueando 3306 desde fuera.
 async function detectDbHostForDocker(write) {
-  const { mysqlExec } = require('../routes/databases');
+  const { mysqlExec } = require('../databases/engine');
   const r = await mysqlExec("SHOW VARIABLES LIKE 'bind_address';");
   const bound = (r.stdout || '').includes('127.0.0.1');
   if (bound) {

@@ -5,54 +5,18 @@ const path = require('path');
 const express = require('express');
 const { ok, fail, clientIp, runSafe, wrap } = require('../lib/helpers');
 const { runInput } = require('../lib/common/run');
-const { RE_APP_NAME, RE_DB_USER, isValidDomain } = require('../lib/validators');
+const { isValidDomain } = require('../lib/validators');
 const { encryptSecret, decryptSecret, genPassword } = require('../lib/crypto');
 const nginx = require('../lib/nginx');
 const { queries, audit } = require('../database');
+const {
+  mysqlExec, pgExec, sqlLit, isSafePassword,
+  createDatabase, dumpDatabase, restoreDatabase, dropDatabase,
+} = require('../lib/databases/engine');
 
 const router = express.Router();
 
-// Ejecuta SQL en MySQL/MariaDB probando varios métodos de autenticación.
-// SEGURIDAD: el SQL viaja por STDIN (no como -e "...") y la password root va
-// por env (MYSQL_PWD), nunca en argv — así no aparece en `ps aux`.
-// Métodos: 1) socket root · 2) sudo auth_socket · 3) /etc/mysql/debian.cnf
-// · 4) MYSQL_ROOT_PASSWORD del .env. Devuelve además `.method` para diagnóstico.
-async function mysqlExec(sql) {
-  const attempts = [
-    { method: 'root-socket', cmd: 'mysql', args: [], env: {} },
-    { method: 'sudo-socket', cmd: 'sudo',  args: ['-n', 'mysql'], env: {} },
-  ];
-  if (fs.existsSync('/etc/mysql/debian.cnf')) {
-    attempts.push({ method: 'debian-maint', cmd: 'sudo', args: ['-n', 'mysql', '--defaults-file=/etc/mysql/debian.cnf'], env: {} });
-  }
-  if (process.env.MYSQL_ROOT_PASSWORD) {
-    attempts.push({ method: 'env-password', cmd: 'mysql', args: ['-u', 'root'], env: { MYSQL_PWD: process.env.MYSQL_ROOT_PASSWORD } });
-  }
-
-  let last = null;
-  for (const a of attempts) {
-    const env = { PATH: process.env.PATH || '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin', ...a.env };
-    const r = await runInput(a.cmd, a.args, sql, { env, timeout: 60_000 });
-    if (r.ok) { r.method = a.method; return r; }
-    last = { ...r, method: a.method };
-  }
-  return last || { ok: false, stdout: '', stderr: 'sin métodos de acceso disponibles', method: 'none' };
-}
-
-// Ejecuta SQL en PostgreSQL como usuario 'postgres' con SQL por stdin.
-// Usa sudo -u postgres (peer auth) — no requiere PGPASSWORD.
-async function pgExec(sql) {
-  const env = { PATH: process.env.PATH || '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin' };
-  return runInput('sudo', ['-n', '-u', 'postgres', 'psql', '-v', 'ON_ERROR_STOP=1'], sql, { env, timeout: 60_000 });
-}
-
-// Duplica la comilla simple (defensa en profundidad: el validador ya rechaza ').
-function sqlLit(s) { return String(s).replace(/'/g, "''"); }
-
-// Password aceptada: 8..128 imprimibles, sin comillas/backticks/;/\ ni control.
-function isSafePassword(p) {
-  return typeof p === 'string' && p.length >= 8 && p.length <= 128 && /^[!-~]+$/.test(p) && !/['"`;\\]/.test(p);
-}
+// mysqlExec/pgExec/sqlLit/isSafePassword y crear/volcar/restaurar viven en lib/databases/engine.
 
 router.get('/', (req, res) => {
   const rows = queries.listDatabases.all().map((d) => ({
@@ -63,48 +27,9 @@ router.get('/', (req, res) => {
 
 router.post('/', wrap(async (req, res) => {
   const { name, type = 'mysql', user, password } = req.body || {};
-  if (!RE_APP_NAME.test(name || '')) return fail(res, 400, 'Nombre inválido');
-  if (!['mysql', 'postgresql'].includes(type)) return fail(res, 400, 'Tipo inválido');
-  if (queries.getDatabaseByName.get(name)) return fail(res, 409, 'Ya existe');
-
-  const dbUser = (user && user.trim()) ? user.trim() : `txpl_${name}`;
-  if (!RE_DB_USER.test(dbUser)) return fail(res, 400, 'Usuario inválido (solo letras, números y _, máx 32)');
-
-  let dbPass;
-  if (password && String(password).length) {
-    if (!isSafePassword(String(password))) return fail(res, 400, 'Contraseña inválida (8-128 caracteres imprimibles, sin comillas, backticks, ;, \\)');
-    dbPass = String(password);
-  } else {
-    dbPass = genPassword(24);
-  }
-  const pw = sqlLit(dbPass);
-
-  if (type === 'mysql') {
-    // Un solo batch por stdin — más rápido y con detección clara de errores.
-    const sql = [
-      `CREATE DATABASE IF NOT EXISTS \`${name}\`;`,
-      `CREATE USER IF NOT EXISTS '${dbUser}'@'localhost' IDENTIFIED BY '${pw}';`,
-      `ALTER USER '${dbUser}'@'localhost' IDENTIFIED BY '${pw}';`,
-      `GRANT ALL PRIVILEGES ON \`${name}\`.* TO '${dbUser}'@'localhost';`,
-      'FLUSH PRIVILEGES;',
-    ].join('\n');
-    const r = await mysqlExec(sql);
-    if (!r.ok) {
-      const detail = (r.stderr || '').split('\n').find((l) => /error|denied|not found|command/i.test(l)) || (r.stderr || '').split('\n')[0] || 'fallo desconocido';
-      return fail(res, 500, `Error MySQL [${r.method || 'sin-metodo'}]: ${detail} — usa GET /api/databases/mysql/status para diagnosticar (auth_socket, sudo o MYSQL_ROOT_PASSWORD en .env).`);
-    }
-  } else {
-    // PostgreSQL: identificadores entrecomillados y contraseña por stdin.
-    const sql = `DO $$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '${dbUser}') THEN CREATE ROLE "${dbUser}" LOGIN PASSWORD '${pw}'; ELSE ALTER ROLE "${dbUser}" WITH PASSWORD '${pw}'; END IF; END $$;\n` +
-                `SELECT 'CREATE DATABASE "${name}" OWNER "${dbUser}"' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = '${name}') \\gexec\n`;
-    const r = await pgExec(sql);
-    if (!r.ok) return fail(res, 500, 'Error PostgreSQL: ' + (r.stderr.split('\n')[0] || 'fallo desconocido'));
-  }
-
-  const enc = encryptSecret(dbPass);
-  queries.insertDatabase.run({ name, type, db_user: dbUser, db_password: enc, status: 'active' });
+  const created = await createDatabase({ name, type, user, password: password ? String(password) : null });
   audit(req.user.username, clientIp(req), 'db.create', name);
-  ok(res, { success: true, user: dbUser, password: dbPass });
+  ok(res, { success: true, user: created.user, password: created.password });
 }));
 
 // GET /api/databases/mysql/status — Diagnóstico: qué método de acceso funciona
@@ -280,12 +205,7 @@ router.delete('/:id', wrap(async (req, res) => {
   const db = queries.getDatabase.get(+req.params.id);
   if (!db) return fail(res, 404, 'DB no encontrada');
 
-  if (db.type === 'mysql') {
-    await mysqlExec(`DROP DATABASE IF EXISTS \`${db.name}\`;\nDROP USER IF EXISTS '${db.db_user}'@'localhost';`);
-  } else {
-    await pgExec(`DROP DATABASE IF EXISTS "${db.name}";\nDROP ROLE IF EXISTS "${db.db_user}";`);
-  }
-  queries.deleteDatabase.run(db.id);
+  await dropDatabase(db);
   audit(req.user.username, clientIp(req), 'db.delete', db.name);
   ok(res);
 }));
@@ -355,17 +275,7 @@ router.get('/:id/info', wrap(async (req, res) => {
 router.get('/:id/dump', wrap(async (req, res) => {
   const db = queries.getDatabase.get(+req.params.id);
   if (!db) return fail(res, 404, 'DB no encontrada');
-  const pass = decryptSecret(db.db_password);
-  if (pass === '(no descifrable)') return fail(res, 500, 'No se pudo descifrar la contraseña');
-  const env = { PATH: process.env.PATH || '/usr/bin:/bin' };
-  let r;
-  if (db.type === 'mysql') {
-    env.MYSQL_PWD = pass;
-    r = await runInput('mysqldump', ['-u', db.db_user, '-h', '127.0.0.1', '--single-transaction', '--quick', db.name], '', { env, timeout: 0, maxBuffer: 256 * 1024 * 1024 });
-  } else {
-    env.PGPASSWORD = pass;
-    r = await runInput('pg_dump', ['-U', db.db_user, '-h', '127.0.0.1', db.name], '', { env, timeout: 0, maxBuffer: 256 * 1024 * 1024 });
-  }
+  const r = await dumpDatabase(db);
   if (!r.ok) return fail(res, 500, 'Dump falló: ' + (r.stderr.split('\n')[0] || 'error'));
   audit(req.user.username, clientIp(req), 'db.dump', db.name);
   res.setHeader('Content-Type', 'application/sql');
@@ -379,17 +289,7 @@ router.post('/:id/restore', wrap(async (req, res) => {
   if (!db) return fail(res, 404, 'DB no encontrada');
   const sql = typeof req.body === 'string' ? req.body : (req.body?.sql || '');
   if (!sql || sql.length < 4) return fail(res, 400, 'Falta el contenido SQL');
-  const pass = decryptSecret(db.db_password);
-  if (pass === '(no descifrable)') return fail(res, 500, 'No se pudo descifrar la contraseña');
-  const env = { PATH: process.env.PATH || '/usr/bin:/bin' };
-  let r;
-  if (db.type === 'mysql') {
-    env.MYSQL_PWD = pass;
-    r = await runInput('mysql', ['-u', db.db_user, '-h', '127.0.0.1', db.name], sql, { env, timeout: 0, maxBuffer: 64 * 1024 * 1024 });
-  } else {
-    env.PGPASSWORD = pass;
-    r = await runInput('psql', ['-U', db.db_user, '-h', '127.0.0.1', '-d', db.name, '-v', 'ON_ERROR_STOP=1'], sql, { env, timeout: 0, maxBuffer: 64 * 1024 * 1024 });
-  }
+  const r = await restoreDatabase(db, sql);
   audit(req.user.username, clientIp(req), 'db.restore', `${db.name} (${sql.length} bytes)`);
   if (!r.ok) return fail(res, 500, 'Restore: ' + (r.stderr.split('\n').filter(Boolean).slice(0, 2).join(' | ') || 'fallo'));
   ok(res, { success: true, bytes: sql.length });
@@ -481,4 +381,3 @@ router.put('/env/mysql-password', wrap(async (req, res) => {
 }));
 
 module.exports = router;
-module.exports.mysqlExec = mysqlExec;

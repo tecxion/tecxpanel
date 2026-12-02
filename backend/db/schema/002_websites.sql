@@ -18,5 +18,7 @@ CREATE TABLE IF NOT EXISTS websites (
   git_repo       TEXT,
   git_branch     TEXT,
   git_token      TEXT,
-  webhook_secret TEXT
+  webhook_secret TEXT,
+  -- Staging: id del sitio de producción del que es copia (NULL si es un sitio normal).
+  staging_of     INTEGER
 );

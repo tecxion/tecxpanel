@@ -26,6 +26,9 @@ const { sanitizeRepoUrl } = require('../lib/dockerDeploy');
 const nginx = require('../lib/nginx');
 const phpEngine = require('../lib/php/engine');
 const { queries, audit } = require('../database');
+const staging = require('../lib/staging');
+const stagingEngine = require('../lib/staging/engine');
+const dbEngine = require('../lib/databases/engine');
 
 // Carpeta raíz de los sitios (la define lib/nginx a partir de SITES_DIR).
 const SITES_DIR = nginx.SITES_DIR;
@@ -54,6 +57,8 @@ router.get('/', (req, res) => {
     php: !!w.php,
     listen_port: w.listen_port || null,
     php_version: w.php_version || null,
+    staging_of: w.staging_of || null,
+    can_undo_publish: stagingEngine.hasPrevious(publicDir(w.domain)),
   }));
   ok(res, rows);
 });
@@ -63,25 +68,28 @@ router.get('/', (req, res) => {
 // del vhost como fastcgi_pass unix:/run/php/php../../etc/passwd-fpm.sock.
 const RE_PHP_VER = /^\d+\.\d+$/;
 
-// POST /api/websites — Crea un sitio web nuevo.
-// Admite dos modos: por dominio (ejemplo.com) o por IP:puerto (sin dominio).
-router.post('/', wrap(async (req, res) => {
-  const { domain, type = 'html', ssl = false, usePort = false, phpVersion, proxyPort,
-    git_repo, git_branch, git_token } = req.body || {};
-  if (!ALLOWED_SITE_TYPES.includes(type)) return fail(res, 400, 'Tipo de sitio inválido');
+const httpError = (status, msg) => Object.assign(new Error(msg), { http: status });
+
+// Crea un sitio (carpeta + vhost + fila en la BD). Lo usan el alta normal y el
+// staging. `welcome`: crea una página de bienvenida si no hay código; `noindex`:
+// el vhost pide a los buscadores que no lo indexen (copias de pruebas).
+// Lanza errores con `.http`. → { id, domain, listenPort }
+async function createSite({ domain, type = 'html', usePort = false, phpVersion, proxyPort,
+  git_repo, git_branch, git_token, welcome = true, noindex = false }) {
+  if (!ALLOWED_SITE_TYPES.includes(type)) throw httpError(400, 'Tipo de sitio inválido');
   const proxyPortNum = type === 'proxy' ? parseInt(proxyPort, 10) : null;
-  if (type === 'proxy' && !isPort(proxyPortNum)) return fail(res, 400, 'Indica el puerto local al que reenviar (1-65535)');
+  if (type === 'proxy' && !isPort(proxyPortNum)) throw httpError(400, 'Indica el puerto local al que reenviar (1-65535)');
 
   // Origen Git opcional (no aplica a proxy: no hay archivos que servir).
   const gitRepo = type !== 'proxy' && git_repo ? String(git_repo).trim() : null;
   const gitBranch = gitRepo ? String(git_branch || 'main').trim() : null;
   if (gitRepo) {
-    if (!isValidGitUrl(gitRepo)) return fail(res, 400, 'URL de repositorio Git inválida (usa https://… o git@host:usuario/repo.git)');
-    if (!isValidGitBranch(gitBranch)) return fail(res, 400, 'Nombre de rama inválido');
-    if (git_token && !isValidGitToken(git_token)) return fail(res, 400, 'Token de acceso inválido');
-    if (tokenNeedsHttps(gitRepo, git_token)) return fail(res, 400, 'El token solo se puede usar con una URL https://');
+    if (!isValidGitUrl(gitRepo)) throw httpError(400, 'URL de repositorio Git inválida (usa https://… o git@host:usuario/repo.git)');
+    if (!isValidGitBranch(gitBranch)) throw httpError(400, 'Nombre de rama inválido');
+    if (git_token && !isValidGitToken(git_token)) throw httpError(400, 'Token de acceso inválido');
+    if (tokenNeedsHttps(gitRepo, git_token)) throw httpError(400, 'El token solo se puede usar con una URL https://');
   }
-  if (phpVersion && !RE_PHP_VER.test(String(phpVersion))) return fail(res, 400, 'Versión de PHP inválida (formato esperado X.Y, ej. 8.3)');
+  if (phpVersion && !RE_PHP_VER.test(String(phpVersion))) throw httpError(400, 'Versión de PHP inválida (formato esperado X.Y, ej. 8.3)');
 
   // php2shell: no crear sitios PHP sobre una versión instalada sin parchear.
   // Con "auto-detectar" se usa la más alta instalada (ver detectPhpFpmSock).
@@ -90,68 +98,152 @@ router.post('/', wrap(async (req, res) => {
     const target = phpVersion
       ? branches.find((b) => b.branch === String(phpVersion))
       : branches.slice().sort((a, b) => parseFloat(b.branch) - parseFloat(a.branch))[0];
-    if (!target) return fail(res, 400, phpVersion ? `PHP ${phpVersion} no está instalado.` : 'No hay PHP-FPM instalado.');
-    if (!target.patched) return fail(res, 400, `PHP ${target.branch} no tiene el parche de php2shell (CVE-2026-109618/109619). Actualiza PHP (POST /api/php/patch o txpl-update.sh) antes de crear sitios PHP.`);
+    if (!target) throw httpError(400, phpVersion ? `PHP ${phpVersion} no está instalado.` : 'No hay PHP-FPM instalado.');
+    if (!target.patched) throw httpError(400, `PHP ${target.branch} no tiene el parche de php2shell (CVE-2026-109618/109619). Actualiza PHP (POST /api/php/patch o txpl-update.sh) antes de crear sitios PHP.`);
   }
 
-  let siteDomain, listenPort = null;
+  let listenPort = null;
   if (usePort) {
     // Modo sin dominio: el sitio se sirve en un puerto propio (8001, 8002, ...).
-    if (!domain || !RE_APP_NAME.test(domain)) return fail(res, 400, 'Nombre inválido (letras, números, guiones)');
-    siteDomain = domain;
-    if (queries.getWebsiteByDomain.get(siteDomain)) return fail(res, 409, 'Ya existe un sitio con ese nombre');
+    if (!domain || !RE_APP_NAME.test(domain)) throw httpError(400, 'Nombre inválido (letras, números, guiones)');
+    if (queries.getWebsiteByDomain.get(domain)) throw httpError(409, 'Ya existe un sitio con ese nombre');
     // Buscamos el puerto más alto usado y asignamos el siguiente libre.
     const maxRow = queries.getMaxListenPort.get();
     listenPort = Math.max(8001, (maxRow?.maxPort || 8000) + 1);
   } else {
-    // Modo con dominio: validamos que sea un dominio real.
-    if (!isValidDomain(domain)) return fail(res, 400, 'Dominio inválido');
-    siteDomain = domain;
-    if (queries.getWebsiteByDomain.get(siteDomain)) return fail(res, 409, 'Ese dominio ya existe');
+    if (!isValidDomain(domain)) throw httpError(400, 'Dominio inválido');
+    if (queries.getWebsiteByDomain.get(domain)) throw httpError(409, 'Ese dominio ya existe');
   }
 
   // Creamos la carpeta pública del sitio y, para HTML/React, una página de bienvenida.
-  const root = publicDir(siteDomain);
+  const root = publicDir(domain);
   if (gitRepo) {
     // Clonamos ANTES de crear el vhost: si el repo/token falla no queda nada a medias.
     fs.mkdirSync(path.dirname(root), { recursive: true });
     const c = await deploy.cloneRepo(root, gitRepo, gitBranch, git_token);
     if (!c.ok) {
       fs.rmSync(path.dirname(root), { recursive: true, force: true });
-      return fail(res, 400, `Error al clonar el repositorio: ${c.error}`);
+      throw httpError(400, `Error al clonar el repositorio: ${c.error}`);
     }
   } else {
     fs.mkdirSync(root, { recursive: true });
-    if (type === 'html' || type === 'react') {
+    if (welcome && (type === 'html' || type === 'react')) {
       fs.writeFileSync(path.join(root, 'index.html'),
-        `<!doctype html><meta charset="utf-8"><title>${siteDomain}</title><h1>${siteDomain}</h1><p>Servido por TecXPaneL.</p>`);
+        `<!doctype html><meta charset="utf-8"><title>${domain}</title><h1>${domain}</h1><p>Servido por TecXPaneL.</p>`);
     }
   }
 
   // Generamos el vhost y lo activamos. enableSite valida la config y revierte
   // automáticamente si Nginx la rechaza, así que un fallo no rompe el servidor.
-  const conf = nginx.buildSite(siteDomain, type, proxyPortNum, { listenPort, phpVersion: phpVersion || null });
+  let conf = nginx.buildSite(domain, type, proxyPortNum, { listenPort, phpVersion: phpVersion || null });
+  if (noindex) conf = staging.withNoindex(conf);
   try {
-    await nginx.enableSite(siteDomain, conf);
+    await nginx.enableSite(domain, conf);
   } catch (e) {
-    return fail(res, 500, e.message);
+    throw httpError(500, e.message);
   }
   // Si el sitio usa puerto propio, lo abrimos en el firewall.
   if (listenPort) await runSafe('ufw', ['allow', `${listenPort}/tcp`]);
 
-  // Guardamos el sitio en la BD y registramos la acción en la auditoría.
   // php:0 fijo. El flag no lo usa nadie (el vhost se decide por `type='php'`).
   // Se mantiene la columna para no romper el esquema, pero no se expone en la UI.
   const info = queries.insertWebsite.run({
-    domain: siteDomain, type, php: 0, ssl: 0, status: 'active', listen_port: listenPort, php_version: phpVersion || null,
+    domain, type, php: 0, ssl: 0, status: 'active', listen_port: listenPort, php_version: phpVersion || null,
     proxy_port: proxyPortNum, git_repo: gitRepo, git_branch: gitBranch,
     git_token: gitRepo && git_token ? encryptSecret(git_token) : null,
     webhook_secret: gitRepo ? crypto.randomBytes(16).toString('hex') : null,
   });
-  audit(req.user.username, clientIp(req), 'website.create', siteDomain + (gitRepo ? ' (Git)' : ''));
+  return { id: info.lastInsertRowid, domain, listenPort, gitRepo };
+}
+
+// POST /api/websites — Crea un sitio web nuevo.
+// Admite dos modos: por dominio (ejemplo.com) o por IP:puerto (sin dominio).
+router.post('/', wrap(async (req, res) => {
+  const body = req.body || {};
+  const site = await createSite({ ...body, welcome: true, noindex: false });
+  audit(req.user.username, clientIp(req), 'website.create', site.domain + (site.gitRepo ? ' (Git)' : ''));
   // Si se pidió HTTPS (y hay dominio), intentamos instalarlo sin bloquear la respuesta.
-  if (ssl && !usePort) await nginx.installSsl(siteDomain).catch(() => {});
-  ok(res, { success: true, id: info.lastInsertRowid, port: listenPort });
+  if (body.ssl && !body.usePort) await nginx.installSsl(site.domain).catch(() => {});
+  ok(res, { success: true, id: site.id, port: site.listenPort });
+}));
+
+// ── Staging ──────────────────────────────────────────────────
+
+// GET /api/websites/:id/staging-info — base de datos que usa el sitio (si es un
+// WordPress, la de su wp-config.php) y las bases registradas, para el formulario.
+router.get('/:id/staging-info', wrap(async (req, res) => {
+  const site = queries.getWebsite.get(+req.params.id);
+  if (!site) return fail(res, 404, 'Sitio no encontrado');
+  const wpConfig = path.join(publicDir(site.domain), 'wp-config.php');
+  const wpDb = fs.existsSync(wpConfig) ? staging.wpDbName(fs.readFileSync(wpConfig, 'utf8')) : null;
+  const databases = queries.listDatabases.all().map((d) => ({ id: d.id, name: d.name, type: d.type }));
+  ok(res, { wordpress: fs.existsSync(wpConfig), detected: databases.find((d) => d.name === wpDb) || null, databases });
+}));
+
+// POST /api/websites/:id/staging { domain, usePort, database_id } — crea una copia de
+// pruebas: mismo tipo y PHP, mismos ficheros, opcionalmente su base de datos clonada
+// (y en WordPress, wp-config.php apuntando a ella y a su dominio). No indexable.
+router.post('/:id/staging', wrap(async (req, res) => {
+  const parent = queries.getWebsite.get(+req.params.id);
+  if (!parent) return fail(res, 404, 'Sitio no encontrado');
+  if (parent.type === 'proxy') return fail(res, 400, 'Un sitio proxy no tiene ficheros que copiar.');
+  if (parent.staging_of) return fail(res, 400, 'Este sitio ya es un staging; crea el staging desde el sitio de producción.');
+  const { domain, usePort = false, database_id } = req.body || {};
+  const srcDb = database_id ? queries.getDatabase.get(+database_id) : null;
+  if (database_id && !srcDb) return fail(res, 404, 'Base de datos no encontrada');
+
+  const site = await createSite({ domain, usePort, type: parent.type, phpVersion: parent.php_version, welcome: false, noindex: true });
+  let cloned = null;
+  try {
+    await stagingEngine.copyTree(publicDir(parent.domain), publicDir(site.domain));
+    if (srcDb) {
+      cloned = await dbEngine.cloneDatabase(srcDb, staging.stagingDbName(srcDb.name));
+      const wpConfig = path.join(publicDir(site.domain), 'wp-config.php');
+      if (fs.existsSync(wpConfig)) {
+        fs.writeFileSync(wpConfig, staging.wpConfigForStaging(fs.readFileSync(wpConfig, 'utf8'), {
+          name: cloned.name, user: cloned.user, password: cloned.password,
+          host: site.listenPort ? `${req.hostname}:${site.listenPort}` : site.domain,
+        }));
+        cloned.wpConfigUpdated = true;
+      }
+    }
+    queries.setWebsiteStagingOf.run(parent.id, site.id);
+  } catch (e) {
+    // Deshacer: el staging a medias no debe quedarse publicado.
+    await nginx.removeSite(site.domain).catch(() => {});
+    if (site.listenPort) await runSafe('ufw', ['delete', 'allow', `${site.listenPort}/tcp`]);
+    queries.deleteWebsite.run(site.id);
+    fs.rmSync(path.join(SITES_DIR, site.domain), { recursive: true, force: true });
+    throw e;
+  }
+  audit(req.user.username, clientIp(req), 'website.staging', `${parent.domain} → ${site.domain}${cloned ? ` (BD ${cloned.name})` : ''}`);
+  ok(res, {
+    success: true, id: site.id, domain: site.domain, port: site.listenPort,
+    database: cloned && { name: cloned.name, user: cloned.user, password: cloned.password, wpConfigUpdated: !!cloned.wpConfigUpdated },
+  });
+}));
+
+// POST /api/websites/:id/publish — publica un staging en su sitio de producción
+// (ficheros; producción conserva wp-config.php, .env y sus subidas). La base de
+// datos NO se toca: producción sigue con la suya (pedidos, comentarios…).
+router.post('/:id/publish', wrap(async (req, res) => {
+  const stg = queries.getWebsite.get(+req.params.id);
+  if (!stg) return fail(res, 404, 'Sitio no encontrado');
+  const prod = stg.staging_of && queries.getWebsite.get(stg.staging_of);
+  if (!prod) return fail(res, 400, 'Este sitio no es un staging (o su sitio de producción ya no existe).');
+  const kept = await stagingEngine.publish(publicDir(stg.domain), publicDir(prod.domain));
+  audit(req.user.username, clientIp(req), 'website.publish', `${stg.domain} → ${prod.domain}`);
+  ok(res, { success: true, production: prod.domain, kept });
+}));
+
+// POST /api/websites/:id/publish/undo — vuelve producción a como estaba antes de
+// la última publicación (repetirlo la rehace).
+router.post('/:id/publish/undo', wrap(async (req, res) => {
+  const site = queries.getWebsite.get(+req.params.id);
+  if (!site) return fail(res, 404, 'Sitio no encontrado');
+  await stagingEngine.undoPublish(publicDir(site.domain));
+  audit(req.user.username, clientIp(req), 'website.publish.undo', site.domain);
+  ok(res, { success: true });
 }));
 
 // DELETE /api/websites/:id — Borra un sitio: quita su vhost, cierra el puerto
@@ -185,10 +277,11 @@ router.get('/:id/vhost', wrap(async (req, res) => {
 router.post('/:id/rebuild-vhost', wrap(async (req, res) => {
   const site = queries.getWebsite.get(+req.params.id);
   if (!site) return fail(res, 404, 'Sitio no encontrado');
-  const conf = nginx.buildSite(site.domain, site.type, site.proxy_port || 3000, {
+  let conf = nginx.buildSite(site.domain, site.type, site.proxy_port || 3000, {
     listenPort: site.listen_port || null,
     phpVersion: site.php_version || null,
   });
+  if (site.staging_of) conf = staging.withNoindex(conf);
   try {
     await nginx.enableSite(site.domain, conf);
   } catch (e) {

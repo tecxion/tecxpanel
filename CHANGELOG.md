@@ -8,6 +8,12 @@ Versionado `MAYOR.MENOR.PARCHE`, empezando en 2.0.0:
 Para publicar una versión: editar `VERSION` y `package.json`, añadir su sección aquí
 (`## X.Y.Z — fecha`) y hacer push a `main`. Los paneles detectan el cambio de `VERSION`.
 
+## 2.12.0 — 2026-12-02
+
+- **Staging de sitios**: botón **🧪 Staging** en cada sitio (no proxy) que crea una copia de pruebas en otro dominio (o IP:puerto) con los mismos ficheros, tipo y versión de PHP. Opcionalmente **clona su base de datos** en una nueva con su propio usuario; en **WordPress** el `wp-config.php` del staging se ajusta solo (su base de datos y su dominio vía `WP_HOME`/`WP_SITEURL`). El vhost del staging lleva `X-Robots-Tag: noindex` para que los buscadores no lo indexen.
+- **Publicar** el staging en producción: copia sus ficheros con un cambio instantáneo (`public.next` → `public`). Producción **conserva** su `wp-config.php`, su `.env` y sus subidas (`wp-content/uploads` se fusiona, gana producción). La base de datos de producción no se toca. **Deshacer publicación** vuelve a los ficheros de antes (y repetirlo la rehace).
+- Arreglo: instalar desde el **Catálogo** una app con MySQL (WordPress, Ghost…) fallaba con `Cannot find module` (ruta de `require` equivocada). Las funciones de bases de datos pasan a `lib/databases/engine.js`, compartidas por la página Bases de datos, el catálogo y el staging.
+
 ## 2.11.0 — 2026-12-02
 
 - **Más avisos del monitor** (Telegram/email):
