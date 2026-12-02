@@ -8,6 +8,15 @@ Versionado `MAYOR.MENOR.PARCHE`, empezando en 2.0.0:
 Para publicar una versión: editar `VERSION` y `package.json`, añadir su sección aquí
 (`## X.Y.Z — fecha`) y hacer push a `main`. Los paneles detectan el cambio de `VERSION`.
 
+## 2.17.0 — 2026-12-02
+
+- **Asistente IA** en el panel (menú → Asistente IA): un chat que responde mirando el estado real del servidor con las herramientas del MCP (estado, servicios, sitios, apps, logs, bases de datos, contenedores, certificados, copias y errores recientes).
+  - Usa **Claude** con tu clave de API de Anthropic (se prueba al guardarla y queda cifrada en el servidor). Modelos a elegir: Opus 5.5, Sonnet 5.5 o Haiku 5.5. El consumo se cobra en tu cuenta de Anthropic.
+  - Las **acciones** (reiniciar app o contenedor, copia completa, renovar SSL) se paran hasta que pulsas **Autorizar**; si las rechazas no se ejecutan. No puede ejecutar comandos de shell.
+  - Cada herramienta llama a la API del panel con tu sesión: mismos permisos y la misma auditoría que si lo hicieras tú.
+  - Lo que consulta (incluidos logs) se envía a Anthropic para responder.
+- Se regenera la fuente de iconos: algunos iconos recientes (catálogo, asistente) no se veían.
+
 ## 2.16.0 — 2026-12-02
 
 - **Editor de código** en Archivos y en el editor de `.env` de las apps (CodeMirror 5, incluido en el panel, sin CDN): resaltado de sintaxis según la extensión (JS/TS, JSON, HTML, CSS, PHP, Python, shell, YAML, TOML, nginx, SQL, Markdown, Dockerfile, `.env`…), números de línea, cierre de paréntesis, **buscar y reemplazar** (Ctrl/Cmd+F), comentar líneas (Ctrl/Cmd+/) y guardar con Ctrl/Cmd+S. Sigue el tema claro/oscuro.

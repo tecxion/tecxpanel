@@ -59,7 +59,11 @@ def main():
     opts.layout_features = []
     opts.ignore_missing_glyphs = True
     opts.notdef_outline = True
-    font = subset.load_font(str(FONT_IN), opts)
+    from fontTools.ttLib import TTFont
+    font = TTFont(str(FONT_IN), lazy=True)
+    for tag in ("GSUB", "GPOS"):  # fontTools recientes fallan solo con leer el GSUB de Tabler
+        if tag in font:
+            del font[tag]
     subsetter = subset.Subsetter(options=opts)
     subsetter.populate(unicodes=codepoints)
     subsetter.subset(font)

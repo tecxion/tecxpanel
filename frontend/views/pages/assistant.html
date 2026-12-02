@@ -1,0 +1,29 @@
+<div class="card" id="ai-setup" style="display:none">
+  <div class="card-title"><i class="ti ti-key"></i> Conectar el asistente</div>
+  <p class="ai-hint">El asistente usa <strong>Claude</strong> (Anthropic) con tu propia clave de API. Crea una en <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a>; el consumo se cobra en tu cuenta de Anthropic. La clave se guarda cifrada en el servidor.</p>
+  <div class="form-row">
+    <div class="form-group"><label>Clave de API</label><input type="password" id="ai-key" placeholder="sk-ant-…" autocomplete="off"></div>
+    <div class="form-group"><label>Modelo</label><select id="ai-model"></select></div>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <button class="btn btn-primary" onclick="aiSaveConfig()"><i class="ti ti-device-floppy"></i> Guardar</button>
+    <button class="btn" id="ai-cancel-setup" onclick="aiShowSetup(false)" style="display:none">Cancelar</button>
+    <button class="btn btn-danger" id="ai-delete-key" onclick="aiDeleteConfig()" style="display:none"><i class="ti ti-trash"></i> Borrar clave</button>
+  </div>
+</div>
+
+<div class="card ai-chat" id="ai-chat" style="display:none">
+  <div class="ai-head">
+    <div class="card-title" style="margin:0"><i class="ti ti-robot"></i> Asistente <span class="ai-model" id="ai-model-label"></span></div>
+    <div style="display:flex;gap:6px">
+      <button class="btn btn-sm" onclick="aiReset()" title="Nueva conversación"><i class="ti ti-message-plus"></i> Nueva</button>
+      <button class="btn btn-sm" onclick="aiShowSetup(true)" title="Clave y modelo"><i class="ti ti-settings"></i></button>
+    </div>
+  </div>
+  <div class="ai-log" id="ai-log"></div>
+  <form class="ai-input" onsubmit="event.preventDefault();aiSend()">
+    <textarea id="ai-text" rows="2" placeholder="Pregunta por tu servidor: «¿por qué va lenta mi web?», «¿caduca algún certificado?»…" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();aiSend()}"></textarea>
+    <button class="btn btn-primary" id="ai-send" type="submit" aria-label="Enviar"><i class="ti ti-send"></i></button>
+  </form>
+  <p class="ai-hint">Puede consultar el estado, sitios, apps, contenedores, logs, certificados y copias. Para reiniciar una app o un contenedor, crear una copia o renovar un certificado te pedirá permiso. Lo que consulta (incluidos logs) se envía a Anthropic.</p>
+</div>

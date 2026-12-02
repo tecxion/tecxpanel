@@ -85,7 +85,7 @@ Está desarrollado como una **SPA (Single Page Application)** modular en el fron
 
 ---
 
-## 🆕 Novedades 2.1 → 2.16
+## 🆕 Novedades 2.1 → 2.17
 
 Resumen de lo añadido tras la v2.0 (detalle completo en [`CHANGELOG.md`](CHANGELOG.md)):
 
@@ -104,6 +104,7 @@ Resumen de lo añadido tras la v2.0 (detalle completo en [`CHANGELOG.md`](CHANGE
 | **2.11** | **Más avisos**: CPU o RAM altas durante 30 min, app caída o reiniciándose en bucle y webs con muchos errores 5xx (también se ven por sitio en el Historial). |
 | **2.15** | **Catálogo ampliado**: Gitea, Plausible, Immich, Supabase, MinIO y Ollama + Open WebUI, con un modo **Docker Compose** que fija versiones, genera los secretos y nunca deja puertos abiertos a Internet. |
 | **2.16** | **Editor de código** en Archivos y en el `.env` de las apps: resaltado, números de línea, buscar y reemplazar, Ctrl/Cmd+S. |
+| **2.17** | **Asistente IA** en el panel: un chat con Claude que consulta tu servidor y pide permiso antes de reiniciar, hacer copias o renovar SSL. |
 | **2.14** | **Seguridad por sitio**: límite de peticiones por IP, **bloqueo por país** (GeoIP de DB-IP) y **WAF básico**, con vuelta atrás automática si Nginx no acepta la configuración. |
 | **2.13** | **Certificado wildcard** `*.midominio.es` por reto DNS con la API de **Cloudflare** o **IONOS** (credencial cifrada, renovación automática) y botón **Usar en sitio** para activarlo en cualquier subdominio. |
 | **2.12** | **Staging de sitios**: copia de pruebas en un clic (con su propia base de datos y WordPress ajustado solo), **Publicar** a producción conservando su configuración y subidas, y **deshacer la publicación**. |

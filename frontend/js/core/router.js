@@ -7,7 +7,7 @@ const titles = {
   websites: 'Sitios y apps', databases: 'Bases de Datos',
   files: 'Gestor de Archivos', firewall: 'Firewall UFW', ssl: 'Certificados SSL',
   plugins: 'Plugins', help: 'Manual de uso', settings: 'Ajustes', docker: 'Docker',
-  n8n: 'Workflows', backups: 'Copias de seguridad', cron: 'Tareas programadas',
+  n8n: 'Workflows', backups: 'Copias de seguridad', cron: 'Tareas programadas', assistant: 'Asistente IA',
   mail: 'Correo Electrónico', catalog: 'Catálogo de aplicaciones', // dns: 'DNS' desactivado (sección no depurada)
 };
 
@@ -32,6 +32,7 @@ const PAGE_TABLE = {
   backups:   () => Promise.resolve(window.loadBackups?.()),
   cron:      () => Promise.resolve(window.loadCron?.()),
   mail:      () => Promise.resolve(window.loadMail?.()),
+  assistant: () => Promise.resolve(window.loadAssistant?.()),
   // dns:       () => Promise.resolve(window.loadDns?.()), // DNS desactivado (sección no depurada)
 };
 
