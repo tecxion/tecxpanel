@@ -20,5 +20,7 @@ CREATE TABLE IF NOT EXISTS websites (
   git_token      TEXT,
   webhook_secret TEXT,
   -- Staging: id del sitio de producción del que es copia (NULL si es un sitio normal).
-  staging_of     INTEGER
+  staging_of     INTEGER,
+  -- Seguridad del sitio (JSON: límite de peticiones, bloqueo por país, WAF); ver lib/sitesec.
+  security       TEXT
 );

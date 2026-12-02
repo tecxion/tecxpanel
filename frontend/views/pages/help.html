@@ -21,7 +21,7 @@
   </div>
   <div class="txhelp">
 
-    <p>Guía rápida de cada sección del panel (versión <strong>2.13</strong>). Cada apartado indica su dificultad: <span class="lv b">Básico</span> <span class="lv i">Intermedio</span> <span class="lv a">Avanzado</span>. Para guías paso a paso, conceptos y glosario, consulta la <a href="https://github.com/tecxion/tecxpanel/wiki" target="_blank" rel="noopener">wiki del proyecto</a>.</p>
+    <p>Guía rápida de cada sección del panel (versión <strong>2.14</strong>). Cada apartado indica su dificultad: <span class="lv b">Básico</span> <span class="lv i">Intermedio</span> <span class="lv a">Avanzado</span>. Para guías paso a paso, conceptos y glosario, consulta la <a href="https://github.com/tecxion/tecxpanel/wiki" target="_blank" rel="noopener">wiki del proyecto</a>.</p>
     <p class="tip"><strong>¿Primera vez?</strong> El orden recomendado es: apunta tu dominio a la IP del VPS (registros <strong>A</strong> de <code>@</code> y <code>www</code>) → crea el sitio en <strong>Sitios y apps</strong> → activa HTTPS en <strong>SSL / HTTPS</strong> → programa <strong>Copias de seguridad</strong> → configura las <strong>Notificaciones</strong>. Atajo: <strong>Ctrl+K</strong> (Cmd+K en Mac) busca cualquier sección o recurso.</p>
 
     <h3><i class="ti ti-layout-dashboard"></i> Dashboard <span class="lv b">Básico</span></h3>
@@ -47,6 +47,15 @@
     <h4>Staging: copia de pruebas <span class="nv">2.12</span></h4>
     <p>El botón <strong>🧪 Staging</strong> de un sitio crea una copia en otro dominio (p.&nbsp;ej. <code>staging.tudominio.com</code>, con su registro A) con los mismos ficheros. Marca <strong>Copiar también la base de datos</strong> para que el staging tenga la suya: sin ella, lo que hagas en el staging cambiaría la web real. En <strong>WordPress</strong> el <code>wp-config.php</code> se ajusta solo. Los buscadores no indexan el staging.</p>
     <p>Cuando esté listo, pulsa <strong>Publicar</strong> en el staging: sus ficheros pasan a producción, que conserva su <code>wp-config.php</code>, su <code>.env</code> y sus subidas. La base de datos de producción <strong>no se toca</strong> (los cambios hechos en el contenido del staging hay que repetirlos en producción). El botón <i class="ti ti-arrow-back-up"></i> de producción deshace la publicación.</p>
+
+    <h4>Seguridad del sitio <span class="nv">2.14</span> <span class="lv i">Intermedio</span></h4>
+    <p>El botón <i class="ti ti-shield-lock"></i> de cada sitio abre tres protecciones:</p>
+    <ul>
+      <li><strong>Límite de peticiones por IP</strong>: cuántas por segundo puede hacer cada visitante (admite ráfagas de 4 veces más, porque una página carga muchas imágenes a la vez). Para una web normal, <strong>10</strong> va bien. El exceso recibe un error 429.</li>
+      <li><strong>WAF básico</strong>: corta escáneres de vulnerabilidades, intentos típicos de inyección SQL/XSS en la URL y el acceso a <code>.env</code>, <code>.git</code> o copias <code>.sql</code>.</li>
+      <li><strong>Bloqueo por país</strong>: bloquear unos países o permitir solo algunos (códigos de 2 letras: <code>ES, PT</code>). La primera vez pulsa <strong>Instalar</strong> para añadir la base de países (gratuita, de DB-IP); <strong>Actualizar</strong> la refresca, conviene una vez al mes.</li>
+    </ul>
+    <p>Si Nginx no aceptara las reglas, el panel deja todo como estaba. Las IPs bloqueadas por Fail2Ban se ven y desbloquean en <strong>Logs → Fail2Ban</strong>.</p>
 
     <h3><i class="ti ti-brand-nodejs"></i> Aplicaciones (Node.js · Python · React · TypeScript) <span class="lv i">Intermedio</span></h3>
     <p><strong>Nueva app</strong> abre el <strong>asistente de despliegue</strong>: subes el código (ZIP, archivos o Git) y, en directo, el panel lo detecta, comprueba requisitos, instala dependencias, compila, lo arranca con <strong>PM2</strong> (o lo sirve Nginx si es un build estático) y crea el proxy de tu dominio. Si un paso falla, se detiene y <strong>deshace</strong> lo aplicado.</p>

@@ -13,4 +13,5 @@ module.exports = {
   setWebsiteSsl:      db.prepare('UPDATE websites SET ssl = 1 WHERE id = ?'),
   deleteWebsite:      db.prepare('DELETE FROM websites WHERE id = ?'),
   setWebsiteStagingOf: db.prepare('UPDATE websites SET staging_of = ? WHERE id = ?'),
+  setWebsiteSecurity: db.prepare('UPDATE websites SET security = ? WHERE id = ?'),
 };

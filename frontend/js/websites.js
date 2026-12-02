@@ -66,6 +66,7 @@ async function loadWebsites() {
           ${!isProxy && !s.staging_of ? `<button class="btn btn-sm" onclick="openStagingModal(${s.id}, '${esc(s.domain)}', ${isPort})" title="Crear una copia de pruebas (staging)">🧪 Staging</button>` : ''}
           ${s.staging_of && prod ? `<button class="btn btn-sm btn-primary" onclick="publishStaging(${s.id}, '${esc(prod.domain)}', event)" title="Copiar los ficheros de este staging a ${esc(prod.domain)}"><i class="ti ti-upload"></i> Publicar</button>` : ''}
           ${s.can_undo_publish ? `<button class="btn btn-sm" onclick="undoPublish(${s.id}, '${esc(s.domain)}', event)" title="Volver a como estaba antes de la última publicación"><i class="ti ti-arrow-back-up"></i></button>` : ''}
+          <button class="btn btn-sm" onclick="openSecurityModal(${s.id}, '${esc(s.domain)}')" title="Seguridad: límite de peticiones, bloqueo por país y WAF"><i class="ti ti-shield-lock"></i></button>
           <button class="btn btn-sm btn-danger" onclick="deleteWebsite(${s.id})" title="Eliminar sitio"><i class="ti ti-trash"></i></button>
         </div>
       </td>
@@ -576,6 +577,75 @@ async function undoPublish(id, domain, evt) {
   loadWebsites();
 }
 
+// ── Seguridad del sitio (límite de peticiones, países, WAF) ──
+async function openSecurityModal(id, domain) {
+  const info = await req('GET', `/websites/${id}/security`);
+  if (!info || info.error) { toast(info?.error || 'No se pudo leer la seguridad del sitio', 'error'); return; }
+  const { security: sec, geoip } = info;
+  let mod = document.getElementById('security-modal');
+  if (!mod) { mod = document.createElement('div'); mod.id = 'security-modal'; mod.className = 'modal-overlay'; document.body.appendChild(mod); }
+  const close = "document.getElementById('security-modal').classList.remove('open')";
+  const geoMsg = geoip.ready
+    ? `Base de países instalada (${esc(new Date(geoip.db).toLocaleDateString())}). <a href="#" onclick="installGeoip();return false">Actualizar</a>`
+    : `Hace falta instalar el módulo geoip2 y la base de países. <a href="#" onclick="installGeoip();return false">Instalar</a>`;
+  mod.innerHTML = `
+    <div class="modal" style="max-width:560px">
+      <div class="modal-header">
+        <div class="modal-title"><i class="ti ti-shield-lock"></i> Seguridad de ${esc(domain)}</div>
+        <button class="btn btn-sm" onclick="${close}"><i class="ti ti-x"></i></button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label>Límite de peticiones por IP (por segundo, 0 = sin límite)</label>
+          <input type="number" id="sec-rate" min="0" max="1000" value="${sec.rate}">
+          <div style="font-size:11px;color:var(--text-muted);margin-top:4px">Frena bots y ataques de fuerza bruta. Admite ráfagas de hasta 4 veces el límite (una página carga muchas imágenes a la vez); el exceso recibe un error 429. Para una web normal, 10 va bien.</div>
+        </div>
+        <div class="form-group">
+          <label><input type="checkbox" id="sec-waf" ${sec.waf ? 'checked' : ''}> WAF básico</label>
+          <div style="font-size:11px;color:var(--text-muted);margin-top:4px">Bloquea escáneres de vulnerabilidades conocidos, intentos típicos de inyección SQL/XSS en la URL y el acceso a ficheros sensibles (<code>.env</code>, <code>.git</code>, copias <code>.sql</code>/<code>.bak</code>).</div>
+        </div>
+        <div class="form-group">
+          <label>Bloqueo por país</label>
+          <select id="sec-geo-mode">
+            <option value="off" ${sec.geo.mode === 'off' ? 'selected' : ''}>Desactivado</option>
+            <option value="block" ${sec.geo.mode === 'block' ? 'selected' : ''}>Bloquear estos países</option>
+            <option value="allow" ${sec.geo.mode === 'allow' ? 'selected' : ''}>Permitir solo estos países</option>
+          </select>
+          <input type="text" id="sec-geo-countries" style="margin-top:6px" placeholder="Códigos de 2 letras: ES, PT, FR…" value="${esc(sec.geo.countries.join(', '))}">
+          <div style="font-size:11px;color:var(--text-muted);margin-top:4px">${geoMsg}<br>La validación de Let's Encrypt y las IPs locales nunca se bloquean. <a href="https://db-ip.com" target="_blank" rel="noopener">IP Geolocation by DB-IP</a>.</div>
+        </div>
+        <pre id="sec-out" style="display:none;max-height:200px;overflow:auto;white-space:pre-wrap;font-size:12px;padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius-sm)"></pre>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" onclick="${close}">Cerrar</button>
+        <button class="btn btn-primary" onclick="saveSecurity(${id}, '${esc(domain)}', event)"><i class="ti ti-device-floppy"></i> Guardar</button>
+      </div>
+    </div>`;
+  mod.classList.add('open');
+}
+
+async function saveSecurity(id, domain, evt) {
+  const btn = evt?.currentTarget;
+  const body = {
+    rate: parseInt(document.getElementById('sec-rate').value, 10) || 0,
+    waf: document.getElementById('sec-waf').checked,
+    geo: { mode: document.getElementById('sec-geo-mode').value, countries: document.getElementById('sec-geo-countries').value },
+  };
+  if (btn) btn.disabled = true;
+  const r = await req('PUT', `/websites/${id}/security`, body);
+  if (btn) btn.disabled = false;
+  if (!r?.success) { toast(r?.error || 'No se pudo aplicar', 'error'); return; }
+  toast(`Seguridad de ${domain} aplicada`, 'success');
+  document.getElementById('security-modal').classList.remove('open');
+}
+
+async function installGeoip() {
+  const out = document.getElementById('sec-out');
+  out.style.display = '';
+  const code = await streamConsole('/websites/security/geoip', {}, out);
+  toast(code === 0 ? 'Base de países instalada' : 'No se pudo instalar la base de países', code === 0 ? 'success' : 'error');
+}
+
 Object.assign(window, {
   createWebsite, deleteWebsite, installSiteSsl, loadWebsites,
   togglePhpVersion, loadPhpVersions, toggleSiteMode, openNewSiteModal,
@@ -583,4 +653,5 @@ Object.assign(window, {
   sourceFieldsHtml, toggleSrc, readSource, uploadSource,
   openDeployWizard, submitDeploy, streamDeploy, redeployApp,
   openStagingModal, createStaging, publishStaging, undoPublish,
+  openSecurityModal, saveSecurity, installGeoip,
 });

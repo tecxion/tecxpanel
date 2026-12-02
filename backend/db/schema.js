@@ -39,6 +39,7 @@ const ADDED_COLUMNS = [
   ['apps', 'git_token', 'TEXT'],
   ['site_requests', 'errors', 'INTEGER NOT NULL DEFAULT 0'],
   ['websites', 'staging_of', 'INTEGER'],
+  ['websites', 'security', 'TEXT'],
 ];
 
 function addMissingColumns() {

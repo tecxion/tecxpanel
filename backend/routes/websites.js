@@ -29,6 +29,9 @@ const { queries, audit } = require('../database');
 const staging = require('../lib/staging');
 const stagingEngine = require('../lib/staging/engine');
 const dbEngine = require('../lib/databases/engine');
+const sitesec = require('../lib/sitesec');
+const sitesecEngine = require('../lib/sitesec/engine');
+const { streamStart, streamWrite, streamEnd } = require('../lib/common/streaming');
 
 // Carpeta raíz de los sitios (la define lib/nginx a partir de SITES_DIR).
 const SITES_DIR = nginx.SITES_DIR;
@@ -137,6 +140,7 @@ async function createSite({ domain, type = 'html', usePort = false, phpVersion, 
   // automáticamente si Nginx la rechaza, así que un fallo no rompe el servidor.
   let conf = nginx.buildSite(domain, type, proxyPortNum, { listenPort, phpVersion: phpVersion || null });
   if (noindex) conf = staging.withNoindex(conf);
+  conf = sitesec.withSecurityInclude(conf, domain);
   try {
     await nginx.enableSite(domain, conf);
   } catch (e) {
@@ -252,10 +256,47 @@ router.delete('/:id', wrap(async (req, res) => {
   const site = queries.getWebsite.get(+req.params.id);
   if (!site) return fail(res, 404, 'Sitio no encontrado');
   await nginx.removeSite(site.domain);
+  await sitesecEngine.removeSite(site).catch(() => {});
   if (site.listen_port) await runSafe('ufw', ['delete', 'allow', `${site.listen_port}/tcp`]);
   queries.deleteWebsite.run(site.id);
   audit(req.user.username, clientIp(req), 'website.delete', site.domain);
   ok(res);
+}));
+
+// ── Seguridad del sitio: límite de peticiones, bloqueo por país y WAF básico ──
+// GET /api/websites/security/geoip — ¿está instalada la base de países?
+router.get('/security/geoip', wrap(async (req, res) => {
+  ok(res, { success: true, ...sitesecEngine.geoipStatus() });
+}));
+
+// POST /api/websites/security/geoip — instala el módulo geoip2 y la base de DB-IP. Streaming.
+router.post('/security/geoip', wrap(async (req, res) => {
+  audit(req.user.username, clientIp(req), 'website.geoip.install', 'dbip-country-lite');
+  streamStart(res);
+  try {
+    await sitesecEngine.installGeoip((s) => streamWrite(res, s.replace(/\n$/, '')));
+    streamEnd(res, 0);
+  } catch (e) {
+    streamWrite(res, `\n✖ ${e.message}\n`);
+    streamEnd(res, 1);
+  }
+}));
+
+router.get('/:id/security', wrap(async (req, res) => {
+  const site = queries.getWebsite.get(+req.params.id);
+  if (!site) return fail(res, 404, 'Sitio no encontrado');
+  ok(res, { success: true, security: sitesec.parseSecurity(site.security), geoip: sitesecEngine.geoipStatus() });
+}));
+
+// PUT /api/websites/:id/security { rate, waf, geo: { mode, countries } }
+router.put('/:id/security', wrap(async (req, res) => {
+  const site = queries.getWebsite.get(+req.params.id);
+  if (!site) return fail(res, 404, 'Sitio no encontrado');
+  const s = sitesec.normalizeSecurity(req.body || {});
+  await sitesecEngine.apply(site, s);
+  queries.setWebsiteSecurity.run(JSON.stringify(s), site.id);
+  audit(req.user.username, clientIp(req), 'website.security', `${site.domain}: ${s.rate ? s.rate + ' r/s' : 'sin límite'}, WAF ${s.waf ? 'sí' : 'no'}, países ${s.geo.mode}${s.geo.countries.length ? ' ' + s.geo.countries.join(',') : ''}`);
+  ok(res, { success: true, security: s });
 }));
 
 // GET /api/websites/:id/vhost — Devuelve el contenido del fichero de vhost
@@ -282,6 +323,7 @@ router.post('/:id/rebuild-vhost', wrap(async (req, res) => {
     phpVersion: site.php_version || null,
   });
   if (site.staging_of) conf = staging.withNoindex(conf);
+  conf = sitesec.withSecurityInclude(conf, site.domain);
   try {
     await nginx.enableSite(site.domain, conf);
   } catch (e) {

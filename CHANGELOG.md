@@ -8,6 +8,15 @@ Versionado `MAYOR.MENOR.PARCHE`, empezando en 2.0.0:
 Para publicar una versión: editar `VERSION` y `package.json`, añadir su sección aquí
 (`## X.Y.Z — fecha`) y hacer push a `main`. Los paneles detectan el cambio de `VERSION`.
 
+## 2.14.0 — 2026-12-02
+
+- **Seguridad por sitio**: botón 🛡 en cada sitio web con tres protecciones que se aplican en Nginx:
+  - **Límite de peticiones por IP** (por segundo, con ráfagas de hasta 4×; el exceso recibe 429). Frena bots y fuerza bruta.
+  - **Bloqueo por país**: bloquear una lista de países o permitir solo unos. Usa el módulo `geoip2` de Nginx y la base gratuita de países de **DB-IP** (sin registro), que se instalan con un botón. La validación de Let's Encrypt (`/.well-known/`) y las IPs sin país (red local) nunca se bloquean.
+  - **WAF básico**: bloquea escáneres conocidos (sqlmap, nikto, wpscan…), inyección SQL/XSS y rutas `../` típicas en la URL, y el acceso a `.env`, `.git` y copias `.sql`/`.bak`.
+- Las reglas van en `/etc/nginx/txpl-security/<dominio>/` y el vhost las incluye con un comodín, así que no se pierde el SSL que añade certbot. Si `nginx -t` rechaza algo, se restauran los ficheros anteriores y la web sigue como estaba.
+- Fail2Ban (listar y desbloquear IPs) sigue en **Logs → Fail2Ban**.
+
 ## 2.13.0 — 2026-12-02
 
 - **Certificado wildcard** (`*.midominio.es`): en **SSL / HTTPS → Certificado wildcard** guardas la credencial de la API de tu DNS (**Cloudflare**: API token con permiso *Zone → DNS → Edit*; **IONOS**: API key `prefijo.secreto`) y pides un certificado para el dominio y todos sus subdominios. Let's Encrypt lo valida con el reto **DNS-01**: el panel crea el registro TXT `_acme-challenge` por la API, espera a que lo sirvan los DNS de la zona y lo borra al acabar. No hace falta abrir el puerto 80 ni que el dominio apunte al servidor.
