@@ -8,6 +8,11 @@ Versionado `MAYOR.MENOR.PARCHE`, empezando en 2.0.0:
 Para publicar una versión: editar `VERSION` y `package.json`, añadir su sección aquí
 (`## X.Y.Z — fecha`) y hacer push a `main`. Los paneles detectan el cambio de `VERSION`.
 
+## 2.10.4 — 2026-12-02
+
+- Tests: los 293 pasan en local (con `@simplewebauthn/server` instalado; el de `system/exec` ya no falla en macOS, donde `/tmp` es `/private/tmp`).
+- `package-lock.json` vuelve a estar sincronizado con la versión del panel (se había quedado en 2.5.0).
+
 ## 2.10.3 — 2026-12-01
 
 - La wiki pasa a vivir solo en la pestaña **Wiki** de GitHub (https://github.com/tecxion/tecxpanel/wiki); se quita la carpeta `wiki/` del repositorio y los enlaces del README y del manual del panel apuntan allí.

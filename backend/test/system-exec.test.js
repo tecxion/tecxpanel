@@ -96,8 +96,9 @@ test('exit 3 → ok:false, code 3', async () => {
 });
 
 test('cwd /tmp → pwd devuelve /tmp', async () => {
-  const r = await exec({ command: 'pwd', cwd: '/tmp' });
-  assert.equal(r.body.output.trim(), '/tmp');
+  const r = await exec({ command: 'pwd -P', cwd: '/tmp' });
+  // En macOS /tmp es un enlace a /private/tmp; en Linux es /tmp.
+  assert.equal(r.body.output.trim(), require('fs').realpathSync('/tmp'));
 });
 
 const { execFileSync } = require('child_process');
