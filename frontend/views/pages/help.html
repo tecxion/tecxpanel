@@ -21,7 +21,7 @@
   </div>
   <div class="txhelp">
 
-    <p>Guía rápida de cada sección del panel (versión <strong>2.15</strong>). Cada apartado indica su dificultad: <span class="lv b">Básico</span> <span class="lv i">Intermedio</span> <span class="lv a">Avanzado</span>. Para guías paso a paso, conceptos y glosario, consulta la <a href="https://github.com/tecxion/tecxpanel/wiki" target="_blank" rel="noopener">wiki del proyecto</a>.</p>
+    <p>Guía rápida de cada sección del panel (versión <strong>2.16</strong>). Cada apartado indica su dificultad: <span class="lv b">Básico</span> <span class="lv i">Intermedio</span> <span class="lv a">Avanzado</span>. Para guías paso a paso, conceptos y glosario, consulta la <a href="https://github.com/tecxion/tecxpanel/wiki" target="_blank" rel="noopener">wiki del proyecto</a>.</p>
     <p class="tip"><strong>¿Primera vez?</strong> El orden recomendado es: apunta tu dominio a la IP del VPS (registros <strong>A</strong> de <code>@</code> y <code>www</code>) → crea el sitio en <strong>Sitios y apps</strong> → activa HTTPS en <strong>SSL / HTTPS</strong> → programa <strong>Copias de seguridad</strong> → configura las <strong>Notificaciones</strong>. Atajo: <strong>Ctrl+K</strong> (Cmd+K en Mac) busca cualquier sección o recurso.</p>
 
     <h3><i class="ti ti-layout-dashboard"></i> Dashboard <span class="lv b">Básico</span></h3>
@@ -137,7 +137,7 @@
     <p>Cada vez que creas, editas, pausas/activas o borras una tarea queda en <strong>Historial de cambios</strong>. <strong>Deshacer</strong> la deja como estaba justo antes: recrea una tarea borrada con su log o borra una creada por error. Deshacer también se registra, así que puedes rehacer. El panel solo toca sus propias tareas.</p>
 
     <h3><i class="ti ti-folders"></i> Archivos <span class="lv b">Básico</span></h3>
-    <p>Explorador del servidor: navega, crea, renombra, borra, <strong>sube arrastrando</strong> (con progreso), descarga, comprime y descomprime, y <strong>edita</strong> ficheros de texto con guardado seguro y vista previa de HTML. Webs en <code>/var/www/&lt;dominio&gt;/public/</code>, apps en <code>/var/www/&lt;nombre&gt;/</code>.</p>
+    <p>Explorador del servidor: navega, crea, renombra, borra, <strong>sube arrastrando</strong> (con progreso), descarga, comprime y descomprime, y <strong>edita</strong> ficheros de texto con guardado seguro y vista previa de HTML. <span class="nv">2.16</span> El editor resalta el código, numera las líneas, busca y reemplaza (<kbd>Ctrl/Cmd+F</kbd>), comenta (<kbd>Ctrl/Cmd+/</kbd>) y guarda con <kbd>Ctrl/Cmd+S</kbd>; el <code>.env</code> de las apps usa el mismo editor. Webs en <code>/var/www/&lt;dominio&gt;/public/</code>, apps en <code>/var/www/&lt;nombre&gt;/</code>.</p>
 
     <h3><i class="ti ti-shield-lock"></i> Firewall UFW <span class="lv i">Intermedio</span></h3>
     <p>Activa, desactiva o recarga el firewall, cambia la política por defecto y crea reglas <strong>ALLOW</strong>, <strong>DENY</strong>, <strong>REJECT</strong> o <strong>LIMIT</strong> por puerto o rango. Cada cambio queda en la auditoría.</p>

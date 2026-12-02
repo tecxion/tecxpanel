@@ -8,6 +8,11 @@ Versionado `MAYOR.MENOR.PARCHE`, empezando en 2.0.0:
 Para publicar una versión: editar `VERSION` y `package.json`, añadir su sección aquí
 (`## X.Y.Z — fecha`) y hacer push a `main`. Los paneles detectan el cambio de `VERSION`.
 
+## 2.16.0 — 2026-12-02
+
+- **Editor de código** en Archivos y en el editor de `.env` de las apps (CodeMirror 5, incluido en el panel, sin CDN): resaltado de sintaxis según la extensión (JS/TS, JSON, HTML, CSS, PHP, Python, shell, YAML, TOML, nginx, SQL, Markdown, Dockerfile, `.env`…), números de línea, cierre de paréntesis, **buscar y reemplazar** (Ctrl/Cmd+F), comentar líneas (Ctrl/Cmd+/) y guardar con Ctrl/Cmd+S. Sigue el tema claro/oscuro.
+- Se carga solo al abrir un editor (unos 430 KB la primera vez). Si no carga, queda el cuadro de texto de siempre.
+
 ## 2.15.0 — 2026-12-02
 
 - **Seis apps nuevas en el Catálogo**: **Gitea** (repositorios Git), **Plausible Analytics** (estadísticas web sin cookies), **Immich** (copia de fotos y vídeos), **Supabase** (backend sobre PostgreSQL), **MinIO** (almacenamiento S3) y **Ollama + Open WebUI** (IA local con interfaz de chat).

@@ -176,6 +176,7 @@ async function openEnvEditor(id, name) {
       </div>
     </div>`;
   mod.classList.add('open');
+  codeEditor(document.getElementById('app-env-content'), { filename: '.env', onSave: () => saveEnvEditor(id) });
 }
 
 async function saveEnvEditor(id, evt) {
@@ -220,7 +221,7 @@ async function loadEnvHistory(id) {
 async function viewEnvVersion(id, hid) {
   const r = await req('GET', `/apps/${id}/env/history/${hid}`);
   if (!r?.success && r?.error) { toast(r.error, 'error'); return; }
-  document.getElementById('app-env-content').value = r.content || '';
+  setCodeValue(document.getElementById('app-env-content'), r.content || '');
   toast(r.exists ? 'Versión cargada en el editor: pulsa Guardar para aplicarla.' : 'En esa versión el .env no existía.', 'info');
 }
 
@@ -228,7 +229,7 @@ async function restoreEnvVersion(id, hid) {
   if (!confirm('¿Restaurar esta versión del .env? La actual se guarda en el historial.')) return;
   const r = await req('POST', `/apps/${id}/env/history/${hid}/restore`);
   if (!r?.success) { toast(r?.error || 'No se pudo restaurar', 'error'); return; }
-  document.getElementById('app-env-content').value = r.content || '';
+  setCodeValue(document.getElementById('app-env-content'), r.content || '');
   toast('.env restaurado. Reinicia la app para aplicarlo.', 'success');
   loadEnvHistory(id);
 }

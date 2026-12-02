@@ -392,7 +392,7 @@ async function editFile(path) {
     + '<button class="btn btn-sm" id="file-editor-open-tab" title="Abrir en una pestaña nueva del navegador"><i class="ti ti-external-link"></i> Abrir</button>'
     + '<button class="btn btn-sm btn-primary" id="file-editor-save" disabled><i class="ti ti-device-floppy"></i> Guardar <kbd>⌘/Ctrl S</kbd></button></div></div>'
     + '<div class="file-editor-workspace"><textarea id="file-editor" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Contenido del archivo">' + esc(r.content) + '</textarea></div>'
-    + '<div class="modal-footer"><span class="file-editor-hint">Tab inserta dos espacios · Los archivos binarios no se abren como texto</span><button class="btn" id="file-editor-cancel">Cerrar</button></div></div>';
+    + '<div class="modal-footer"><span class="file-editor-hint">Ctrl/Cmd+F busca · Ctrl/Cmd+/ comenta · Tab inserta dos espacios · Los archivos binarios no se abren como texto</span><button class="btn" id="file-editor-cancel">Cerrar</button></div></div>';
   document.body.appendChild(modal);
   const editor = document.getElementById('file-editor');
   editor.addEventListener('input', updateEditorState);
@@ -407,6 +407,7 @@ async function editFile(path) {
   modal.addEventListener('click', (event) => { if (event.target === modal) closeFileEditor(); });
   editor.focus();
   updateEditorState();
+  codeEditor(editor, { filename: name, onChange: updateEditorState, onSave: () => saveFile(path) });
 }
 
 async function saveFile(path) {

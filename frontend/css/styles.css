@@ -483,3 +483,24 @@ canvas.sparkline{width:100%;height:60px}
 /* Icono girando (actualizador en Ajustes → Acerca de) */
 .spin { display:inline-block; animation: txpl-spin 1s linear infinite; }
 @keyframes txpl-spin { to { transform: rotate(360deg); } }
+
+/* ── Editor de código (CodeMirror 5, tema que sigue las variables del panel) ── */
+.cm-s-txpl.CodeMirror{background:var(--bg-app);color:var(--text-primary);font-family:var(--mono);font-size:13px;line-height:1.6}
+.cm-s-txpl .CodeMirror-gutters{background:var(--bg-card2);border-right:1px solid var(--border)}
+.cm-s-txpl .CodeMirror-linenumber{color:var(--text-muted)}
+.cm-s-txpl .CodeMirror-cursor{border-left-color:var(--accent)}
+.cm-s-txpl .CodeMirror-activeline-background{background:rgba(127,127,127,.08)}
+.cm-s-txpl .CodeMirror-selected,.cm-s-txpl.CodeMirror-focused .CodeMirror-selected{background:rgba(90,200,250,.18)}
+.cm-s-txpl .CodeMirror-matchingbracket{color:var(--green)!important;text-decoration:underline}
+.cm-s-txpl .cm-keyword,.cm-s-txpl .cm-tag{color:var(--accent)}
+.cm-s-txpl .cm-string,.cm-s-txpl .cm-string-2{color:var(--green)}
+.cm-s-txpl .cm-number,.cm-s-txpl .cm-atom{color:var(--yellow)}
+.cm-s-txpl .cm-def,.cm-s-txpl .cm-attribute,.cm-s-txpl .cm-property{color:var(--cyan)}
+.cm-s-txpl .cm-variable-2,.cm-s-txpl .cm-variable-3,.cm-s-txpl .cm-type,.cm-s-txpl .cm-builtin{color:var(--cyan)}
+.cm-s-txpl .cm-comment,.cm-s-txpl .cm-meta{color:var(--text-muted);font-style:italic}
+.cm-s-txpl .cm-header{color:var(--accent);font-weight:700}
+.cm-s-txpl .cm-error{color:var(--red)}
+.CodeMirror-dialog{background:var(--bg-card2);color:var(--text-primary);font-size:12px}
+.CodeMirror-dialog input{background:var(--bg-app);color:var(--text-primary);border:1px solid var(--border);border-radius:4px;padding:2px 6px;width:16em}
+.file-editor-workspace .CodeMirror{width:100%;height:100%}
+#app-env-modal .CodeMirror{height:340px;border:1px solid var(--border);border-radius:var(--radius-sm)}

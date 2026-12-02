@@ -6,6 +6,7 @@ import { fmtBytes, fmtDate, esc, emptyState, copyText, openModal, closeModal } f
 import { themePref, applyTheme, setThemePref, toggleTheme } from './core/theme.js';
 import { navigate, toggleSidebar } from './core/router.js';
 import { streamConsole } from './core/stream.js';
+import { codeEditor, setCodeValue } from './core/editor.js';
 
 const API = window.location.origin;
 
@@ -38,7 +39,7 @@ Object.assign(window, {
   },
   toast, fmtBytes, fmtDate, esc, emptyState, copyText,
   openModal, closeModal, navigate, toggleSidebar,
-  themePref, applyTheme, setThemePref, toggleTheme, streamConsole,
+  themePref, applyTheme, setThemePref, toggleTheme, streamConsole, codeEditor, setCodeValue,
   currentPage: 'dashboard', statsWS: null, serverIp: '',
 });
 
@@ -79,7 +80,7 @@ async function checkAuth() {
 // invalide la caché del navegador/nginx (que sirve JS con `immutable`); sin
 // esto quedaban módulos viejos servidos (p. ej. terminal.js sin la carga lazy
 // de xterm → "no se pudo cargar xterm.js"). SUBIR al cambiar cualquier página.
-const ASSET_V = '20261202e';
+const ASSET_V = '20261202f';
 const imp = (name) => import(`./${name}.js?v=${ASSET_V}`);
 const PAGE_IMPORTS = {
   auth:        () => imp('auth'),
