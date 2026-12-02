@@ -21,7 +21,7 @@
   </div>
   <div class="txhelp">
 
-    <p>Guía rápida de cada sección del panel (versión <strong>2.12</strong>). Cada apartado indica su dificultad: <span class="lv b">Básico</span> <span class="lv i">Intermedio</span> <span class="lv a">Avanzado</span>. Para guías paso a paso, conceptos y glosario, consulta la <a href="https://github.com/tecxion/tecxpanel/wiki" target="_blank" rel="noopener">wiki del proyecto</a>.</p>
+    <p>Guía rápida de cada sección del panel (versión <strong>2.13</strong>). Cada apartado indica su dificultad: <span class="lv b">Básico</span> <span class="lv i">Intermedio</span> <span class="lv a">Avanzado</span>. Para guías paso a paso, conceptos y glosario, consulta la <a href="https://github.com/tecxion/tecxpanel/wiki" target="_blank" rel="noopener">wiki del proyecto</a>.</p>
     <p class="tip"><strong>¿Primera vez?</strong> El orden recomendado es: apunta tu dominio a la IP del VPS (registros <strong>A</strong> de <code>@</code> y <code>www</code>) → crea el sitio en <strong>Sitios y apps</strong> → activa HTTPS en <strong>SSL / HTTPS</strong> → programa <strong>Copias de seguridad</strong> → configura las <strong>Notificaciones</strong>. Atajo: <strong>Ctrl+K</strong> (Cmd+K en Mac) busca cualquier sección o recurso.</p>
 
     <h3><i class="ti ti-layout-dashboard"></i> Dashboard <span class="lv b">Básico</span></h3>
@@ -70,6 +70,15 @@
     <p>Certificados gratuitos de Let&rsquo;s Encrypt que se renuevan solos. En <strong>Emitir certificado nuevo</strong>, escribe el dominio y pulsa <strong>Emitir</strong>. La lista muestra los días que le quedan a cada certificado y permite renovar o eliminar.</p>
     <h4>Comprobación previa <span class="nv">2.7</span></h4>
     <p>Antes de pedir el certificado, el panel comprueba que el dominio y <code>www</code> apuntan a este servidor, que no hay un registro <strong>AAAA</strong> que lleve a otro sitio, que no pasa por el proxy de <strong>Cloudflare</strong> (nube naranja) y que el <strong>puerto 80</strong> está abierto. Si algo falla te dice qué corregir y no gasta intentos.</p>
+    <h4>Certificado wildcard <span class="nv">2.13</span> <span class="lv i">Intermedio</span></h4>
+    <p>Un solo certificado para <code>midominio.es</code> y <strong>todos sus subdominios</strong> (<code>*.midominio.es</code>). Solo funciona si el DNS del dominio está en <strong>Cloudflare</strong> o <strong>IONOS</strong>, porque el panel crea por su API un registro TXT temporal que Let&rsquo;s Encrypt comprueba.</p>
+    <ol>
+      <li>Crea la credencial: en Cloudflare, <em>My Profile → API Tokens</em> con la plantilla «Edit zone DNS»; en IONOS, una API key en <em>developer.hosting.ionos.es</em> (se usa entera, <code>prefijo.secreto</code>).</li>
+      <li>En <strong>Certificado wildcard</strong> elige el proveedor, pega la credencial y pulsa <strong>Guardar credencial</strong> (el panel la prueba y la guarda cifrada).</li>
+      <li>Escribe el dominio y pulsa <strong>Emitir wildcard</strong>. Tarda unos minutos mientras el TXT se propaga.</li>
+      <li>En la lista, <strong>Usar en sitio</strong> lo activa en un subdominio que ya exista en Sitios web.</li>
+    </ol>
+    <p>Se renueva solo como los demás. No necesita el puerto 80 ni que el dominio apunte al servidor.</p>
     <p class="warn"><strong>«too many failed authorizations»:</strong> Let&rsquo;s Encrypt bloquea una hora tras 5 fallos. Espera, corrige la causa y vuelve a intentarlo.</p>
 
     <h3><i class="ti ti-apps"></i> Catálogo apps <span class="lv b">Básico</span></h3>

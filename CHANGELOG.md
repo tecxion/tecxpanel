@@ -8,6 +8,13 @@ Versionado `MAYOR.MENOR.PARCHE`, empezando en 2.0.0:
 Para publicar una versión: editar `VERSION` y `package.json`, añadir su sección aquí
 (`## X.Y.Z — fecha`) y hacer push a `main`. Los paneles detectan el cambio de `VERSION`.
 
+## 2.13.0 — 2026-12-02
+
+- **Certificado wildcard** (`*.midominio.es`): en **SSL / HTTPS → Certificado wildcard** guardas la credencial de la API de tu DNS (**Cloudflare**: API token con permiso *Zone → DNS → Edit*; **IONOS**: API key `prefijo.secreto`) y pides un certificado para el dominio y todos sus subdominios. Let's Encrypt lo valida con el reto **DNS-01**: el panel crea el registro TXT `_acme-challenge` por la API, espera a que lo sirvan los DNS de la zona y lo borra al acabar. No hace falta abrir el puerto 80 ni que el dominio apunte al servidor.
+- La credencial se comprueba contra la API antes de guardarla y se guarda cifrada (tabla `dns_api`). La **renovación automática** de certbot vuelve a usar el mismo mecanismo (`backend/scripts/dns01-hook.js`), sin intervención.
+- **Usar en sitio**: instala el certificado wildcard en el vhost de un subdominio que ya exista en Sitios web (con redirección a HTTPS).
+- **Renovar** ya no fuerza `--nginx`: certbot usa el método con el que se emitió cada certificado (necesario para los wildcard).
+
 ## 2.12.0 — 2026-12-02
 
 - **Staging de sitios**: botón **🧪 Staging** en cada sitio (no proxy) que crea una copia de pruebas en otro dominio (o IP:puerto) con los mismos ficheros, tipo y versión de PHP. Opcionalmente **clona su base de datos** en una nueva con su propio usuario; en **WordPress** el `wp-config.php` del staging se ajusta solo (su base de datos y su dominio vía `WP_HOME`/`WP_SITEURL`). El vhost del staging lleva `X-Robots-Tag: noindex` para que los buscadores no lo indexen.

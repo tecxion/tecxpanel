@@ -11,8 +11,9 @@ const SSL_CAT = {
 async function loadSSL() {
   const body = document.getElementById('ssl-body');
   body.innerHTML = '<p style="color:var(--text-muted)">Cargando certificados...</p>';
-  const data = await req('GET', '/ssl/certificates');
+  const [data, dnsp] = await Promise.all([req('GET', '/ssl/certificates'), req('GET', '/ssl/dns-providers')]);
   if (!data) return;
+  const providers = (dnsp && dnsp.providers) || [];
 
   if (!data.certbot) {
     body.innerHTML = `<p>Certbot no está instalado. Instálalo desde
@@ -32,6 +33,7 @@ async function loadSSL() {
       <td style="color:var(--text-muted);font-size:12px">${esc(c.expiry || '—')}<br>${dias}</td>
       <td>
         <div style="display:flex;gap:6px">
+          ${c.domains.some(d => d.startsWith('*.')) ? `<button class="btn btn-sm" onclick="sslInstall('${esc(c.name)}')" title="Activar este certificado en un sitio"><i class="ti ti-world"></i> Usar en sitio</button>` : ''}
           <button class="btn btn-sm" onclick="sslRenew('${esc(c.name)}')" title="Renovar si procede"><i class="ti ti-refresh"></i> Renovar</button>
           <button class="btn btn-sm btn-danger" onclick="sslDelete('${esc(c.name)}')" title="Eliminar certificado"><i class="ti ti-trash"></i></button>
         </div>
@@ -55,6 +57,19 @@ async function loadSSL() {
         <button class="btn btn-primary" onclick="sslIssue()"><i class="ti ti-certificate"></i> Emitir</button>
       </div>
     </div>
+    <div style="margin-top:1.5rem;padding-top:1.25rem;border-top:1px solid var(--border)">
+      <div class="card-title" style="font-size:14px;margin-bottom:.5rem"><i class="ti ti-asterisk"></i> Certificado wildcard (*.dominio)</div>
+      <p style="color:var(--text-muted);font-size:12px;margin-bottom:.75rem">Un solo certificado para el dominio y todos sus subdominios. Let's Encrypt lo valida con un registro TXT que el panel crea en tu DNS mediante su API, así que solo funciona si el DNS del dominio está en Cloudflare o IONOS. Se renueva solo.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:.75rem">
+        <select id="ssl-dns-provider" style="min-width:150px">${providers.map(p => `<option value="${esc(p.id)}">${esc(p.label)}${p.configured ? ' ✓' : ''}</option>`).join('')}</select>
+        <input type="password" id="ssl-dns-token" placeholder="${esc(providers.map(p => p.label + ': ' + p.help).join(' · '))}" autocomplete="off" style="flex:1;min-width:220px">
+        <button class="btn" onclick="sslSaveDnsApi()"><i class="ti ti-key"></i> Guardar credencial</button>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <input type="text" id="ssl-wild-domain" placeholder="midominio.es" style="flex:1;min-width:220px">
+        <button class="btn btn-primary" onclick="sslWildcard()"><i class="ti ti-certificate"></i> Emitir wildcard</button>
+      </div>
+    </div>
     <div class="card" id="ssl-console-card" style="display:none;margin-top:1rem;background:var(--bg-app)">
       <pre id="ssl-console-output" style="max-height:340px;overflow:auto;font-size:12px;white-space:pre-wrap"></pre>
     </div>`;
@@ -73,6 +88,27 @@ async function sslIssue() {
   const www = document.getElementById('ssl-issue-www').checked;
   if (!domain) { toast('Introduce un dominio', 'error'); return; }
   await sslStream('/ssl/issue', 'POST', `Emitiendo ${domain}`, { domain, www });
+}
+
+// Wildcard: credencial del proveedor de DNS (se prueba contra su API antes de guardarla).
+async function sslSaveDnsApi() {
+  const provider = document.getElementById('ssl-dns-provider').value;
+  const token = document.getElementById('ssl-dns-token').value.trim();
+  if (!token) { toast('Pega la credencial de la API', 'error'); return; }
+  const r = await req('PUT', `/ssl/dns-providers/${encodeURIComponent(provider)}`, { token });
+  if (r && r.success) { toast('Credencial comprobada y guardada', 'success'); loadSSL(); }
+  else toast((r && r.error) || 'No se pudo guardar la credencial', 'error');
+}
+async function sslWildcard() {
+  const provider = document.getElementById('ssl-dns-provider').value;
+  const domain = document.getElementById('ssl-wild-domain').value.trim();
+  if (!domain) { toast('Introduce un dominio', 'error'); return; }
+  await sslStream('/ssl/wildcard', 'POST', `Emitiendo *.${domain}`, { domain, provider });
+}
+async function sslInstall(name) {
+  const domain = (prompt(`¿En qué sitio usar ${name}? Escribe su dominio (p. ej. blog.${name.replace(/^wildcard\./, '')}). Debe existir ya en Sitios web.`) || '').trim();
+  if (!domain) return;
+  await sslStream(`/ssl/${encodeURIComponent(name)}/install`, 'POST', `Instalando ${name} en ${domain}`, { domain });
 }
 
 // sslStream: helper de streaming (mismo patrón que catalogStream/n8nInstall).
@@ -109,5 +145,5 @@ async function sslStream(apiPath, method, title, body) {
 }
 
 Object.assign(window, {
-  loadSSL, sslDelete, sslIssue, sslRenew, sslStream,
+  loadSSL, sslDelete, sslIssue, sslRenew, sslStream, sslSaveDnsApi, sslWildcard, sslInstall,
 });

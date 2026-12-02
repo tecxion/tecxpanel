@@ -15,7 +15,9 @@ const { isValidDomain } = require('../lib/validators');
 const { parseCertbotCertificates, certCategory, isValidCertName } = require('../lib/ssl');
 const nginx = require('../lib/nginx');
 const { checkSslPrereqs } = require('../lib/ssl/precheck');
-const { audit } = require('../database');
+const dnsapi = require('../lib/dnsapi');
+const dnsEngine = require('../lib/dnsapi/engine');
+const { audit, queries } = require('../database');
 
 const router = express.Router();
 
@@ -63,7 +65,8 @@ router.post('/:name/renew', wrap(async (req, res) => {
   const { write, done } = startStream(res);
   write(`▶ Renovando certificado ${name}${force ? ' (forzado)' : ''}...\n\n`);
   try {
-    const args = ['renew', '--cert-name', name, '--nginx', '--non-interactive'];
+    // Sin --nginx: certbot usa el método con que se emitió (los wildcard van por DNS-01).
+    const args = ['renew', '--cert-name', name, '--non-interactive'];
     if (force) args.push('--force-renewal');
     const r = await runSafe('certbot', args, LONG);
     write((r.stdout || '') + (r.stderr || ''));
@@ -115,6 +118,78 @@ router.post('/issue', wrap(async (req, res) => {
     || combined.split('\n').filter((l) => l.trim()).slice(-5).join(' ');
   write(`\n✖ Certbot falló. ${hint || 'Revisa /var/log/letsencrypt/letsencrypt.log'}\n`);
   return done(1);
+}));
+
+// ── Wildcard (*.dominio) por reto DNS-01 ───────────────────────
+// GET /dns-providers — proveedores de DNS con credencial guardada (sin secretos).
+router.get('/dns-providers', wrap(async (req, res) => {
+  const saved = new Set(queries.listDnsApi.all().map((r) => r.provider));
+  const providers = Object.entries(dnsapi.PROVIDERS).map(([id, p]) => ({ id, ...p, configured: saved.has(id) }));
+  ok(res, { success: true, providers });
+}));
+
+// PUT /dns-providers/:provider { token } — prueba la credencial contra la API y la guarda cifrada.
+router.put('/dns-providers/:provider', wrap(async (req, res) => {
+  const { provider } = req.params;
+  await dnsEngine.saveCredential(provider, String((req.body && req.body.token) || '').trim());
+  audit(req.user.username, clientIp(req), 'ssl.dnsapi.save', provider);
+  ok(res, { success: true });
+}));
+
+router.delete('/dns-providers/:provider', wrap(async (req, res) => {
+  const { provider } = req.params;
+  if (!dnsapi.isProvider(provider)) return fail(res, 400, 'Proveedor no soportado.');
+  queries.deleteDnsApi.run(provider);
+  audit(req.user.username, clientIp(req), 'ssl.dnsapi.delete', provider);
+  ok(res, { success: true });
+}));
+
+// POST /wildcard { domain, provider } — certificado para dominio + *.dominio. Streaming.
+// certbot llama a scripts/dns01-hook.js, que crea/borra el TXT en el proveedor; el
+// mismo hook queda guardado para las renovaciones automáticas.
+router.post('/wildcard', wrap(async (req, res) => {
+  const domain = String((req.body && req.body.domain) || '').trim().toLowerCase();
+  const provider = String((req.body && req.body.provider) || '');
+  if (!isValidDomain(domain)) return fail(res, 400, 'Dominio inválido.');
+  if (!dnsapi.isProvider(provider)) return fail(res, 400, 'Proveedor no soportado.');
+  if (!queries.getDnsApi.get(provider)) return fail(res, 400, `Guarda antes la credencial de ${dnsapi.PROVIDERS[provider].label}.`);
+
+  audit(req.user.username, clientIp(req), 'ssl.wildcard', `${domain} (${provider})`);
+  const { write, done } = startStream(res);
+  write(`▶ Emitiendo certificado wildcard para ${domain} y *.${domain} (reto DNS por ${dnsapi.PROVIDERS[provider].label})...\n`);
+  write('  Se creará un registro TXT temporal en tu DNS; puede tardar unos minutos en propagar.\n\n');
+  const args = ['certonly', '--manual', '--preferred-challenges', 'dns',
+    '--manual-auth-hook', dnsapi.hookCommand(provider, 'auth'),
+    '--manual-cleanup-hook', dnsapi.hookCommand(provider, 'cleanup'),
+    '--cert-name', dnsapi.wildcardCertName(domain), '-d', domain, '-d', `*.${domain}`,
+    '--non-interactive', '--agree-tos', '-m', process.env.SSL_EMAIL || `admin@${domain}`];
+  const r = await runSafe('certbot', args, LONG);
+  write((r.stdout || '') + (r.stderr || ''));
+  write(r.ok
+    ? `\n✓ Certificado ${dnsapi.wildcardCertName(domain)} emitido. Úsalo en cualquier subdominio con «Usar en sitio»; se renovará solo.\n`
+    : '\n✖ Certbot falló. Revisa arriba el mensaje del proveedor de DNS o /var/log/letsencrypt/letsencrypt.log\n');
+  return done(r.ok ? 0 : 1);
+}));
+
+// POST /:name/install { domain } — instala un certificado ya emitido (p. ej. el wildcard)
+// en el vhost de Nginx de `domain`, con redirección a HTTPS. Streaming.
+router.post('/:name/install', wrap(async (req, res) => {
+  const name = req.params.name;
+  const domain = String((req.body && req.body.domain) || '').trim().toLowerCase();
+  if (!isValidCertName(name)) return fail(res, 400, 'Nombre de certificado inválido.');
+  if (!isValidDomain(domain)) return fail(res, 400, 'Dominio inválido.');
+  const list = await runSafe('certbot', ['certificates', '--cert-name', name]);
+  const cert = parseCertbotCertificates(list.stdout).find((c) => c.name === name);
+  if (!cert) return fail(res, 404, 'Certificado no encontrado.');
+  if (!dnsapi.coversDomain(cert.domains, domain)) return fail(res, 400, `El certificado ${name} no cubre ${domain}.`);
+
+  audit(req.user.username, clientIp(req), 'ssl.install', `${name} → ${domain}`);
+  const { write, done } = startStream(res);
+  write(`▶ Instalando ${name} en ${domain}...\n\n`);
+  const r = await runSafe('certbot', ['install', '--nginx', '--cert-name', name, '-d', domain, '--redirect', '--non-interactive'], LONG);
+  write((r.stdout || '') + (r.stderr || ''));
+  write(r.ok ? `\n✓ ${domain} sirve ya HTTPS con ${name}.\n` : `\n✖ No se pudo instalar. ¿Existe un sitio en Nginx para ${domain}?\n`);
+  return done(r.ok ? 0 : 1);
 }));
 
 // DELETE /:name — elimina un certificado (revoca + borra sus ficheros). Streaming.

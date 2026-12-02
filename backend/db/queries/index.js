@@ -36,6 +36,7 @@ const devices    = require('./devices');
 const passkeys   = require('./passkeys');
 const metrics    = require('./metrics');
 const confighistory = require('./confighistory');
+const dnsapi = require('./dnsapi');
 
 // Agrupa sin mutar los módulos origen (Object.assign shallow).
 const queries = Object.assign(
@@ -59,7 +60,8 @@ const queries = Object.assign(
   devices,
   passkeys,
   metrics,
-  confighistory
+  confighistory,
+  dnsapi
 );
 
 module.exports = queries;
