@@ -87,10 +87,10 @@
 
   <h4 style="font-size:13px;margin:1.25rem 0 0.5rem"><i class="ti ti-bell-ringing"></i> Eventos</h4>
   <div class="form-group">
-    <label><input type="checkbox" id="ntf-ev-disk"> Disco por encima del umbral</label>
+    <label><input type="checkbox" id="ntf-ev-disk"> Recursos: disco por encima del umbral o que se llenará en &lt;7 días, y CPU/RAM al 90&nbsp;% durante 30&nbsp;min</label>
     <input type="number" id="ntf-ev-disk-th" value="90" min="50" max="99" style="width:80px;margin-left:8px"> %
   </div>
-  <div class="form-group"><label><input type="checkbox" id="ntf-ev-services"> Servicio o contenedor caído (y recuperado)</label></div>
+  <div class="form-group"><label><input type="checkbox" id="ntf-ev-services"> Caídas: servicio, contenedor o app (también si se reinicia en bucle) y webs con muchos errores 5xx; y su recuperación</label></div>
   <div class="form-group"><label><input type="checkbox" id="ntf-ev-security"> Seguridad: fuerza bruta e IP nueva</label></div>
   <div class="form-group"><label><input type="checkbox" id="ntf-ev-ssl"> Certificado SSL a punto de caducar (15/7/1 días)</label></div>
 

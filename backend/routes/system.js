@@ -64,10 +64,13 @@ router.get('/metrics', wrap(async (req, res) => {
   const byDomain = new Map();
   for (const r of queries.listSiteRequestsSince.all(since)) {
     if (!byDomain.has(r.domain)) byDomain.set(r.domain, []);
-    byDomain.get(r.domain).push([r.hour, r.count]);
+    byDomain.get(r.domain).push([r.hour, r.count, r.errors || 0]);
   }
   const sites = [...byDomain].map(([domain, rows]) => ({
-    domain, total: rows.reduce((a, r) => a + r[1], 0), points: downsample(rows, 48, 'sum'),
+    domain,
+    total: rows.reduce((a, r) => a + r[1], 0),
+    errors: rows.reduce((a, r) => a + r[2], 0),
+    points: downsample(rows, 48, 'sum'),
   })).sort((a, b) => b.total - a.total);
   ok(res, { range, points, forecast: diskForecast(), sites });
 }));

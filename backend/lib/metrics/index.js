@@ -56,4 +56,35 @@ function trendDetail(f) {
   return `Al ritmo actual (+${gb} GB/día) el disco se llenará en unos ${Math.round(f.daysToFull)} días.`;
 }
 
-module.exports = { DAY, RANGES, forecastDiskFull, downsample, trendDetail };
+// ── Avisos del monitor ────────────────────────────────────────
+
+// sustainedHigh(values, threshold, minSamples) → media si las últimas muestras
+// (al menos minSamples) promedian ≥ threshold; si no, null. Evita avisar por un pico.
+function sustainedHigh(values, threshold = 90, minSamples = 6) {
+  const v = values.filter((x) => typeof x === 'number');
+  if (v.length < minSamples) return null;
+  const avg = v.reduce((a, b) => a + b, 0) / v.length;
+  return avg >= threshold ? Math.round(avg) : null;
+}
+
+// Status HTTP de una línea de access.log de Nginx (formato combined: "... HTTP/1.1" 502 1234 ...).
+const RE_STATUS = /" (\d{3}) /;
+const statusOf = (line) => { const m = RE_STATUS.exec(line); return m ? +m[1] : 0; };
+
+// Muchos 5xx en una muestra: al menos `min` errores y un `ratio` de las peticiones.
+const tooManyErrors = ({ total, errors }, min = 20, ratio = 0.2) => errors >= min && total > 0 && errors / total >= ratio;
+
+// appHealth({ pm2Status, restarts, prevRestarts }) → { status, detail } de una app que
+// debería estar en marcha. Caída si PM2 no la tiene online; en bucle si se reinició ≥3
+// veces desde el tick anterior (60 s).
+function appHealth({ pm2Status, restarts, prevRestarts }) {
+  if (pm2Status !== 'online') return { status: 'down', detail: `PM2 la marca como «${pm2Status}». Revisa sus logs en Sitios y apps.` };
+  const delta = prevRestarts == null ? 0 : restarts - prevRestarts;
+  if (delta >= 3) return { status: 'down', detail: `Se ha reiniciado ${delta} veces en el último minuto (probablemente falla al arrancar). Revisa sus logs.` };
+  return { status: 'ok', detail: null };
+}
+
+module.exports = {
+  DAY, RANGES, forecastDiskFull, downsample, trendDetail,
+  sustainedHigh, statusOf, tooManyErrors, appHealth,
+};

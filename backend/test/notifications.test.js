@@ -225,3 +225,13 @@ test('buildStatusEvent: PHP sin parchear y parcheado', () => {
   const up = ntf.buildStatusEvent({ key: ntf.resourceKey.php(), event: 'recovered', hostname: 'mi-vps', since: NOW, detail: null });
   assert.match(up.title, /PHP parcheado/);
 });
+
+test('buildStatusEvent: títulos de CPU/RAM sostenidas, apps y 5xx', () => {
+  const t = (key, event) => ntf.buildStatusEvent({ key, event, hostname: 'h', since: NOW, detail: null }).title;
+  assert.equal(t('trend:cpu', 'down'), 'CPU alta de forma sostenida');
+  assert.equal(t('trend:mem', 'recovered'), 'RAM de nuevo en niveles normales');
+  assert.equal(t('trend:disk', 'down'), 'El disco se llenará pronto');
+  assert.equal(t('app:tienda', 'down'), 'App tienda caída o reiniciándose');
+  assert.equal(t('site5xx:midominio.es', 'down'), 'Muchos errores 5xx en midominio.es');
+  assert.equal(ntf.resourceKey.site5xx('a.es'), 'site5xx:a.es');
+});

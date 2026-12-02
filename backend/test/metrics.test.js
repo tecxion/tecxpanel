@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { forecastDiskFull, downsample, trendDetail, DAY } = require('../lib/metrics');
+const { forecastDiskFull, downsample, trendDetail, DAY, sustainedHigh, statusOf, tooManyErrors, appHealth } = require('../lib/metrics');
 
 const GB = 1e9;
 // 2 días de muestras cada hora creciendo `perDay` bytes al día desde `start`.
@@ -37,14 +37,33 @@ test('downsample: media para métricas, suma para peticiones, intacto si cabe', 
   assert.equal(downsample(rows, 10), rows);
 });
 
-test('countLines: cuenta solo las líneas entre dos posiciones del log', async () => {
+test('countLog: cuenta líneas y 5xx y deja la línea a medias para la siguiente muestra', async () => {
   const T = fs.mkdtempSync(path.join(os.tmpdir(), 'txpl-metrics-'));
   process.env.TXPL_DIR = T; process.env.TXPL_DB = path.join(T, 't.db');
-  const { countLines } = require('../lib/metrics/engine');
-  const f = path.join(T, 'a.log');
-  fs.writeFileSync(f, 'uno\ndos\n');
-  const mid = fs.statSync(f).size;
-  fs.appendFileSync(f, 'tres\ncuatro\ncinco\n');
-  assert.equal(await countLines(f, 0, mid), 2);
-  assert.equal(await countLines(f, mid, fs.statSync(f).size), 3);
+  const { countLog } = require('../lib/metrics/engine');
+  const f = path.join(T, 'a.access.log');
+  const l = (st) => `1.2.3.4 - - [02/Dec/2026:10:00:00 +0000] "GET / HTTP/1.1" ${st} 12 "-" "curl"\n`;
+  fs.writeFileSync(f, l(200) + l(502) + l(404) + '1.2.3.4 - - [02/Dec/2026');
+  const size = fs.statSync(f).size;
+  const r = await countLog(f, 0, size);
+  assert.deepEqual({ lines: r.lines, errors: r.errors }, { lines: 3, errors: 1 });
+  assert.ok(r.end < size); // la línea incompleta no se consume
+  fs.appendFileSync(f, ':10:00:01 +0000] "GET /x HTTP/1.1" 500 0 "-" "curl"\n');
+  const r2 = await countLog(f, r.end, fs.statSync(f).size);
+  assert.deepEqual({ lines: r2.lines, errors: r2.errors }, { lines: 1, errors: 1 });
+});
+
+test('avisos: CPU/RAM sostenidas, 5xx y salud de apps', () => {
+  assert.equal(sustainedHigh([95, 92, 91, 99, 90, 93]), 93);
+  assert.equal(sustainedHigh([95, 92, 91, 99, 20, 93]), null); // un bajón saca la media del umbral
+  assert.equal(sustainedHigh([99, 99]), null); // pocas muestras: no hay datos para opinar
+  assert.equal(statusOf('x "GET / HTTP/1.1" 503 0 "-" "y"'), 503);
+  assert.equal(statusOf('basura'), 0);
+  assert.ok(tooManyErrors({ total: 100, errors: 30 }));
+  assert.ok(!tooManyErrors({ total: 1000, errors: 30 })); // 3 %: ruido
+  assert.ok(!tooManyErrors({ total: 10, errors: 10 })); // pocas peticiones
+  assert.equal(appHealth({ pm2Status: 'online', restarts: 2, prevRestarts: 2 }).status, 'ok');
+  assert.equal(appHealth({ pm2Status: 'online', restarts: 9, prevRestarts: 5 }).status, 'down');
+  assert.equal(appHealth({ pm2Status: 'errored', restarts: 5, prevRestarts: 5 }).status, 'down');
+  assert.equal(appHealth({ pm2Status: 'online', restarts: 40, prevRestarts: undefined }).status, 'ok'); // primer tick
 });

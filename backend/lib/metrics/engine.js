@@ -14,7 +14,7 @@ const { queries } = require('../../database');
 const { runSafe } = require('../common/run');
 const { cpuPercent, memInfo } = require('../websocket');
 const { isValidDomain } = require('../validators');
-const { DAY, forecastDiskFull } = require('./index');
+const { DAY, forecastDiskFull, statusOf } = require('./index');
 
 const SAMPLE_MS = 5 * 60_000;
 const KEEP_S = 30 * DAY;
@@ -28,21 +28,33 @@ async function rootDisk() {
   return c.length >= 3 ? { total: +c[1], used: +c[2] } : null;
 }
 
-// Cuenta saltos de línea entre start y end de un fichero.
-async function countLines(file, start, end) {
+// Lee las líneas completas entre start y end de un access.log y cuenta cuántas hay y
+// cuántas son 5xx. Devuelve también `end`: el final de la última línea completa (una
+// línea a medio escribir se deja para la siguiente muestra).
+async function countLog(file, start, end) {
   const fh = await fs.promises.open(file, 'r');
   const buf = Buffer.alloc(1024 * 1024);
-  let n = 0;
+  let lines = 0, errors = 0, carry = '', consumed = start;
   try {
     for (let pos = start; pos < end;) {
       const { bytesRead } = await fh.read(buf, 0, Math.min(buf.length, end - pos), pos);
       if (!bytesRead) break;
-      for (let i = 0; i < bytesRead; i++) if (buf[i] === 10) n++;
       pos += bytesRead;
+      const parts = (carry + buf.toString('latin1', 0, bytesRead)).split('\n');
+      carry = parts.pop();
+      for (const line of parts) {
+        lines++;
+        if (statusOf(line) >= 500) errors++;
+      }
+      consumed = pos - Buffer.byteLength(carry, 'latin1');
     }
   } finally { await fh.close(); }
-  return n;
+  return { lines, errors, end: consumed };
 }
+
+// Última muestra por dominio { total, errors } (5 min): la usa el monitor para avisar de 5xx.
+const lastSample = new Map();
+const siteSnapshot = () => new Map(lastSample);
 
 // Posición leída de cada log: { ino, offset }. Al arrancar el panel se empieza
 // por el final (no se cuenta el histórico); si logrotate cambia el fichero, desde 0.
@@ -60,9 +72,10 @@ async function countSiteRequests(hour) {
     const prev = offsets.get(domain);
     const start = !prev ? st.size : (prev.ino !== st.ino || st.size < prev.offset) ? 0 : prev.offset;
     const end = Math.min(st.size, start + MAX_READ);
-    const n = end > start ? await countLines(file, start, end).catch(() => 0) : 0;
-    offsets.set(domain, { ino: st.ino, offset: end });
-    if (n) queries.addSiteRequests.run(hour, domain, n);
+    const r = end > start ? await countLog(file, start, end).catch(() => null) : null;
+    offsets.set(domain, { ino: st.ino, offset: r ? r.end : end });
+    lastSample.set(domain, { total: r?.lines || 0, errors: r?.errors || 0 });
+    if (r?.lines) queries.addSiteRequests.run(hour, domain, r.lines, r.errors);
   }
 }
 
@@ -94,4 +107,4 @@ function diskForecast() {
   return forecastDiskFull(rows.map((r) => ({ ts: r.ts, used: r.disk_used })), rows[rows.length - 1].disk_total);
 }
 
-module.exports = { startMetrics, sample, countLines, diskForecast };
+module.exports = { startMetrics, sample, countLog, diskForecast, siteSnapshot };

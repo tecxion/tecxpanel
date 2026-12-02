@@ -18,8 +18,8 @@ const { applyTick, resourceKey, buildStatusEvent, applySslThreshold, buildSslExp
 const { dispatch } = require('./executor');
 const { parseCertbotCertificates } = require('../ssl');
 const phpEngine = require('../php/engine');
-const { diskForecast } = require('../metrics/engine');
-const { trendDetail } = require('../metrics');
+const { diskForecast, siteSnapshot } = require('../metrics/engine');
+const { trendDetail, sustainedHigh, tooManyErrors, appHealth } = require('../metrics');
 
 const TICK_MS = 60_000;
 const WATCHED_SERVICES = ['nginx', 'mysql', 'postgresql', 'redis', 'ssh'];
@@ -102,6 +102,51 @@ function checkDiskTrend() {
   return [{ key: resourceKey.diskTrend(), status: down ? 'down' : 'ok', detail: down ? trendDetail(f) : null }];
 }
 
+// CPU y RAM altas de forma sostenida: media de las muestras de los últimos 30 min
+// (una cada 5 min, guardadas por lib/metrics) ≥ 90 %. Un pico suelto no avisa.
+const HIGH_PCT = 90;
+function checkResourceTrend() {
+  const rows = queries.listMetricsSince.all(Math.floor(Date.now() / 1000) - 30 * 60);
+  return [['cpu', 'CPU'], ['mem', 'RAM']].map(([k, label]) => {
+    const avg = sustainedHigh(rows.map((r) => r[k]), HIGH_PCT);
+    return {
+      key: resourceKey.trend(k),
+      status: avg == null ? 'ok' : 'down',
+      detail: avg == null ? null : `${label} al ${avg} % de media en los últimos 30 minutos. Mira los procesos que más consumen en el Dashboard.`,
+    };
+  });
+}
+
+// Apps del panel que deberían estar en marcha: caídas en PM2 o reiniciándose en bucle.
+// Las que PM2 no conoce (webs estáticas servidas por Nginx) no se vigilan aquí.
+const prevRestarts = new Map();
+async function checkApps() {
+  const r = await runSafe('pm2', ['jlist']);
+  if (!r.ok) return [];
+  let list;
+  try { list = JSON.parse(r.stdout); } catch (_) { return []; }
+  const byName = new Map(list.map((p) => [p.name, p]));
+  const result = [];
+  for (const app of queries.listApps.all()) {
+    const p = byName.get(app.pm2_name);
+    if (app.status !== 'running' || !p) continue;
+    const restarts = p.pm2_env?.restart_time || 0;
+    const h = appHealth({ pm2Status: p.pm2_env?.status, restarts, prevRestarts: prevRestarts.get(app.pm2_name) });
+    prevRestarts.set(app.pm2_name, restarts);
+    result.push({ key: resourceKey.app(app.name), status: h.status, detail: h.detail });
+  }
+  return result;
+}
+
+// Webs con muchos errores 5xx en la última muestra (5 min) de su access.log.
+function checkSiteErrors() {
+  return [...siteSnapshot()].map(([domain, s]) => ({
+    key: resourceKey.site5xx(domain),
+    status: tooManyErrors(s) ? 'down' : 'ok',
+    detail: tooManyErrors(s) ? `${s.errors} de ${s.total} peticiones acabaron en error 5xx en los últimos 5 minutos.` : null,
+  }));
+}
+
 // Contenedores gestionados por el panel (txpl-*): n8n, mail…
 async function checkContainers() {
   const list = await dockerGet('/containers/json?all=1');
@@ -166,11 +211,13 @@ async function tick() {
     const now = new Date().toISOString();
 
     const checks = [];
-    if (cfg.ev_disk_enabled) checks.push(...await checkDisk(cfg.ev_disk_threshold), ...checkDiskTrend());
+    if (cfg.ev_disk_enabled) checks.push(...await checkDisk(cfg.ev_disk_threshold), ...checkDiskTrend(), ...checkResourceTrend());
     if (cfg.ev_services_enabled) {
       checks.push(...await checkServices());
       checks.push(...await checkContainers());
       checks.push(...await checkPhp());
+      checks.push(...await checkApps());
+      checks.push(...checkSiteErrors());
     }
 
     for (const c of checks) {

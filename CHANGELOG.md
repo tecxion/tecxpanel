@@ -8,6 +8,15 @@ Versionado `MAYOR.MENOR.PARCHE`, empezando en 2.0.0:
 Para publicar una versión: editar `VERSION` y `package.json`, añadir su sección aquí
 (`## X.Y.Z — fecha`) y hacer push a `main`. Los paneles detectan el cambio de `VERSION`.
 
+## 2.11.0 — 2026-12-02
+
+- **Más avisos del monitor** (Telegram/email):
+  - **CPU o RAM altas de forma sostenida**: media ≥ 90 % en los últimos 30 min (un pico suelto no avisa). Van con la casilla «Recursos» (la del disco).
+  - **App caída o reiniciándose en bucle**: una app que debería estar en marcha y PM2 no tiene online, o que se reinicia 3 o más veces en un minuto. Van con la casilla «Caídas».
+  - **Web con muchos errores 5xx**: al menos 20 errores y un 20 % de las peticiones en la última muestra de 5 min de su `access.log`. También en «Caídas».
+  - Todos avisan también cuando se recuperan, con el mismo anti-parpadeo de siempre.
+- El Historial del Dashboard muestra los **errores 5xx por sitio** junto a las peticiones (columna `errors` en `site_requests`; los paneles instalados la añaden solos al arrancar).
+
 ## 2.10.4 — 2026-12-02
 
 - Tests: los 293 pasan en local (con `@simplewebauthn/server` instalado; el de `system/exec` ya no falla en macOS, donde `/tmp` es `/private/tmp`).

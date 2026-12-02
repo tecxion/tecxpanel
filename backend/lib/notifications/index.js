@@ -42,6 +42,9 @@ const resourceKey = {
   container: (name) => `container:${name}`,
   php: () => 'php:patch',
   diskTrend: () => 'trend:disk',
+  trend: (k) => `trend:${k}`,
+  app: (name) => `app:${name}`,
+  site5xx: (domain) => `site5xx:${domain}`,
 };
 
 // ── Transiciones de estado (anti-flapping + reintento) ───────────
@@ -109,8 +112,16 @@ function buildStatusEvent({ key, event, hostname, since, detail }) {
   let title;
   if (type === 'disk') {
     title = event === 'down' ? 'Disco por encima del umbral' : 'Disco de nuevo bajo el umbral';
+  } else if (type === 'trend' && name === 'cpu') {
+    title = event === 'down' ? 'CPU alta de forma sostenida' : 'CPU de nuevo en niveles normales';
+  } else if (type === 'trend' && name === 'mem') {
+    title = event === 'down' ? 'RAM alta de forma sostenida' : 'RAM de nuevo en niveles normales';
   } else if (type === 'trend') {
     title = event === 'down' ? 'El disco se llenará pronto' : 'El disco ya no va camino de llenarse';
+  } else if (type === 'app') {
+    title = event === 'down' ? `App ${name} caída o reiniciándose` : `App ${name} recuperada`;
+  } else if (type === 'site5xx') {
+    title = event === 'down' ? `Muchos errores 5xx en ${name}` : `${name} vuelve a responder sin errores`;
   } else if (type === 'php') {
     title = event === 'down' ? 'PHP sin parchear (php2shell)' : 'PHP parcheado';
   } else if (type === 'service') {

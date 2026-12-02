@@ -236,8 +236,8 @@ async function loadMetricsHistory(range) {
   document.getElementById('history-forecast').style.color = f && f.daysToFull < 7 ? 'var(--red)' : 'var(--text-muted)';
   const sites = d.sites || [];
   document.getElementById('history-sites').innerHTML = sites.length
-    ? sites.slice(0, 10).map((s) => `<tr><td>${esc(s.domain)}</td><td style="text-align:right">${s.total.toLocaleString()}</td></tr>`).join('')
-    : '<tr><td colspan="2" style="text-align:center;color:var(--text-muted)">Sin peticiones registradas en este periodo.</td></tr>';
+    ? sites.slice(0, 10).map((s) => `<tr><td>${esc(s.domain)}</td><td style="text-align:right">${s.total.toLocaleString()}</td><td style="text-align:right;${s.errors ? 'color:var(--red)' : 'color:var(--text-muted)'}">${(s.errors || 0).toLocaleString()}</td></tr>`).join('')
+    : '<tr><td colspan="3" style="text-align:center;color:var(--text-muted)">Sin peticiones registradas en este periodo.</td></tr>';
 }
 
 // ── Services ──────────────────────────────────────────────────
