@@ -8,6 +8,14 @@ Versionado `MAYOR.MENOR.PARCHE`, empezando en 2.0.0:
 Para publicar una versión: editar `VERSION` y `package.json`, añadir su sección aquí
 (`## X.Y.Z — fecha`) y hacer push a `main`. Los paneles detectan el cambio de `VERSION`.
 
+## 2.18.0 — 2026-12-02
+
+- **Vuelve la página DNS**, ahora conectada a la API de **Cloudflare** o **IONOS**: elige la cuenta y el dominio y gestiona sus registros **A, AAAA, CNAME, MX, TXT y CAA** (añadir, editar contenido/TTL/prioridad y borrar). En Cloudflare, también el **proxy** (nube naranja).
+  - Usa las mismas credenciales cifradas que el certificado wildcard (2.13): si ya las pusiste, no hay que hacer nada más.
+  - Botón **IP de este servidor** para apuntar un subdominio aquí en un clic.
+  - Los registros **NS y SOA** (y cualquier otro tipo) se muestran pero no se pueden tocar: un error ahí deja el dominio sin resolver. Cada cambio queda en la auditoría.
+  - El DNS autoritativo propio (PowerDNS) sigue desactivado.
+
 ## 2.17.0 — 2026-12-02
 
 - **Asistente IA** en el panel (menú → Asistente IA): un chat que responde mirando el estado real del servidor con las herramientas del MCP (estado, servicios, sitios, apps, logs, bases de datos, contenedores, certificados, copias y errores recientes).

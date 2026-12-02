@@ -8,6 +8,7 @@
 //  proveedor donde está la zona (Cloudflare o IONOS) y lo borra después.
 // ============================================================
 
+const net = require('net');
 const path = require('path');
 
 const PROVIDERS = {
@@ -69,7 +70,51 @@ function coversDomain(certDomains, domain) {
   });
 }
 
+// ── Gestión de registros (página DNS) ─────────────────────────
+// Tipos que el panel deja crear, editar y borrar. NS/SOA y el resto se muestran
+// pero no se tocan: un error ahí deja el dominio entero sin resolver.
+const RECORD_TYPES = ['A', 'AAAA', 'CNAME', 'MX', 'TXT', 'CAA'];
+
+// Ids de zona/registro de Cloudflare (hex) e IONOS (UUID): van en la URL de la API.
+const isApiId = (id) => typeof id === 'string' && /^[A-Za-z0-9-]{1,64}$/.test(id);
+
+const RE_HOST = /^(?=.{1,253}$)(\*\.)?([A-Za-z0-9_](?:[A-Za-z0-9_-]{0,61}[A-Za-z0-9])?\.)*[A-Za-z0-9_](?:[A-Za-z0-9_-]{0,61}[A-Za-z0-9])?$/;
+const isIPv4 = (v) => /^(25[0-5]|2[0-4]\d|1?\d?\d)(\.(25[0-5]|2[0-4]\d|1?\d?\d)){3}$/.test(v);
+const isIPv6 = (v) => net.isIPv6(v);
+
+// Nombre relativo ("www", "@", "") o completo → FQDN dentro de la zona; null si se sale.
+function fqdn(name, zone) {
+  const n = String(name || '').trim().toLowerCase().replace(/\.$/, '');
+  const z = String(zone).toLowerCase();
+  if (n === '' || n === '@') return z;
+  const full = n === z || n.endsWith('.' + z) ? n : `${n}.${z}`;
+  return RE_HOST.test(full) ? full : null;
+}
+
+// Valida y normaliza un registro que viene del formulario. Devuelve { ok, rec } o { ok:false, error }.
+function validateRecord(raw = {}, zone, { update = false } = {}) {
+  const type = String(raw.type || '').toUpperCase();
+  if (!RECORD_TYPES.includes(type)) return { ok: false, error: `Tipo no soportado. Usa ${RECORD_TYPES.join(', ')}.` };
+  const name = fqdn(raw.name, zone);
+  if (!update && !name) return { ok: false, error: 'Nombre no válido.' };
+  const content = String(raw.content || '').trim();
+  const bad = (m) => ({ ok: false, error: m });
+  if (!content || content.length > 2048 || /[\r\n]/.test(content)) return bad('Contenido vacío, demasiado largo o con saltos de línea.');
+  if (type === 'A' && !isIPv4(content)) return bad('Un registro A necesita una IPv4 (p. ej. 203.0.113.10).');
+  if (type === 'AAAA' && !isIPv6(content)) return bad('Un registro AAAA necesita una IPv6.');
+  if ((type === 'CNAME' || type === 'MX') && !RE_HOST.test(content.replace(/\.$/, ''))) return bad(`Un registro ${type} apunta a un nombre de host (p. ej. mail.ejemplo.com).`);
+  if (type === 'CAA' && !/^\d{1,3} (issue|issuewild|iodef) "[^"]{1,250}"$/.test(content)) return bad('CAA: formato 0 issue "letsencrypt.org".');
+  if (type === 'CNAME' && name === String(zone).toLowerCase()) return bad('No se puede poner un CNAME en el dominio raíz.');
+  const ttl = raw.ttl === undefined || raw.ttl === '' ? 3600 : Number(raw.ttl);
+  if (!Number.isInteger(ttl) || ttl < 60 || ttl > 86400) return bad('TTL entre 60 y 86400 segundos.');
+  const prio = type === 'MX' ? Number(raw.prio ?? 10) : 0;
+  if (!Number.isInteger(prio) || prio < 0 || prio > 65535) return bad('Prioridad entre 0 y 65535.');
+  const proxied = ['A', 'AAAA', 'CNAME'].includes(type) && raw.proxied === true;
+  return { ok: true, rec: { type, name, content: type === 'CNAME' || type === 'MX' ? content.replace(/\.$/, '') : content, ttl, prio, proxied } };
+}
+
 module.exports = {
   PROVIDERS, isProvider, isValidCredential, acmeName, zoneCandidates, pickZone,
   txtValue, hookCommand, wildcardCertName, coversDomain,
+  RECORD_TYPES, isApiId, fqdn, validateRecord,
 };

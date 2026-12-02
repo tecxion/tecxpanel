@@ -21,7 +21,7 @@
   </div>
   <div class="txhelp">
 
-    <p>Guía rápida de cada sección del panel (versión <strong>2.17</strong>). Cada apartado indica su dificultad: <span class="lv b">Básico</span> <span class="lv i">Intermedio</span> <span class="lv a">Avanzado</span>. Para guías paso a paso, conceptos y glosario, consulta la <a href="https://github.com/tecxion/tecxpanel/wiki" target="_blank" rel="noopener">wiki del proyecto</a>.</p>
+    <p>Guía rápida de cada sección del panel (versión <strong>2.18</strong>). Cada apartado indica su dificultad: <span class="lv b">Básico</span> <span class="lv i">Intermedio</span> <span class="lv a">Avanzado</span>. Para guías paso a paso, conceptos y glosario, consulta la <a href="https://github.com/tecxion/tecxpanel/wiki" target="_blank" rel="noopener">wiki del proyecto</a>.</p>
     <p class="tip"><strong>¿Primera vez?</strong> El orden recomendado es: apunta tu dominio a la IP del VPS (registros <strong>A</strong> de <code>@</code> y <code>www</code>) → crea el sitio en <strong>Sitios y apps</strong> → activa HTTPS en <strong>SSL / HTTPS</strong> → programa <strong>Copias de seguridad</strong> → configura las <strong>Notificaciones</strong>. Atajo: <strong>Ctrl+K</strong> (Cmd+K en Mac) busca cualquier sección o recurso.</p>
 
     <h3><i class="ti ti-layout-dashboard"></i> Dashboard <span class="lv b">Básico</span></h3>
@@ -108,6 +108,10 @@
 
     <h3><i class="ti ti-sitemap"></i> Workflows (n8n) <span class="lv i">Intermedio</span></h3>
     <p>Pulsa <strong>Instalar n8n</strong> (requiere Docker) y verás la descarga en vivo. Abre n8n, crea tu cuenta, genera una <strong>API key</strong> en <em>Settings → API</em> y pégala aquí (se guarda cifrada). Desde el panel activas o desactivas workflows y revisas sus ejecuciones; se editan dentro de n8n.</p>
+
+    <h3><i class="ti ti-world"></i> DNS <span class="lv i">Intermedio</span></h3>
+    <p><span class="nv">2.18</span> Gestiona los registros de tus dominios si su DNS está en <strong>Cloudflare</strong> o <strong>IONOS</strong>: conecta la cuenta con su credencial de API (la misma del certificado wildcard), elige el dominio y añade, edita o borra registros <strong>A</strong>, <strong>AAAA</strong>, <strong>CNAME</strong>, <strong>MX</strong>, <strong>TXT</strong> y <strong>CAA</strong>. <strong>IP de este servidor</strong> rellena la IP para apuntar un subdominio aquí. NS y SOA no se pueden tocar.</p>
+    <p class="warn">Borrar o cambiar un registro afecta al momento a la web o al correo que dependan de él. Para emitir SSL por HTTP deja el proxy de Cloudflare desactivado.</p>
 
     <h3><i class="ti ti-mail"></i> Correo <span class="lv i">Intermedio</span></h3>
     <p>Tu propio servidor de correo con <strong>docker-mailserver</strong> (requiere Docker y ~1 GB de RAM).</p>

@@ -1,193 +1,180 @@
-// TecXPaneL — dns (PowerDNS autoritativo, zonas, registros, delegación)
-// Streaming reutilizable (mismo patrón que mailStream).
-async function dnsStream(path, body, el) {
-  const DONE = '__TXPL_DONE__';
-  const r = await fetch(API + '/api' + path, {
-    method: 'POST',
-    headers: { 'Authorization': `Bearer ${TOKEN}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify(body || {}),
-  });
-  if (r.status === 401) { doLogout(); return 1; }
-  const reader = r.body.getReader();
-  const dec = new TextDecoder();
-  let buf = '', code = 0;
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buf += dec.decode(value, { stream: true });
-    let show = buf;
-    const idx = buf.indexOf(DONE);
-    if (idx >= 0) { code = parseInt(buf.slice(idx + DONE.length).trim(), 10) || 0; show = buf.slice(0, idx); }
-    el.textContent = show; el.scrollTop = el.scrollHeight;
-  }
-  return code;
-}
+// TecXPaneL — DNS: registros en Cloudflare / IONOS con su API (credenciales en /ssl/dns-providers,
+// las mismas que usa el certificado wildcard).
+
+let dnsProviders = [];
+let dnsProvider = '';
+let dnsZones = [];
+let dnsZone = null;
+let dnsRecords = [];
+let dnsEditing = null;
+
+const DNS_TYPES = ['A', 'AAAA', 'CNAME', 'MX', 'TXT', 'CAA'];
+const dnsUrl = (rest = '') => `/dns-ext/${encodeURIComponent(dnsProvider)}/zones${rest}`;
 
 async function loadDns() {
-  const st = await req('GET', '/dns/status');
-  if (!st) return;
-  const body = document.getElementById('dns-body');
-  if (st.state === 'not_installed') {
-    body.innerHTML = `<div class="card">
-      <h3>Instalar DNS (PowerDNS)</h3>
-      <p class="muted">Convierte este VPS en servidor DNS autoritativo. Abrirá el puerto 53 (TCP/UDP).</p>
-      <button class="btn btn-primary" onclick="dnsInstall()"><i class="ti ti-download"></i> Instalar PowerDNS</button>
-    </div>`;
-    return;
-  }
-  if (st.state === 'needs_config') {
-    body.innerHTML = `<div class="card">
-      <h3>Configurar nameservers</h3>
-      <p class="muted">Define dos nameservers (ambos apuntando a este servidor) y confirma la IP.</p>
-      <div class="form-row"><input type="text" id="dns-ns1" placeholder="ns1.tudominio.com" style="width:240px"></div>
-      <div class="form-row"><input type="text" id="dns-ns2" placeholder="ns2.tudominio.com" style="width:240px"></div>
-      <div class="form-row"><input type="text" id="dns-ip" placeholder="IP del servidor" value="${esc(st.server_ip || '')}" style="width:180px"></div>
-      <button class="btn btn-primary" onclick="dnsSaveConfig()"><i class="ti ti-device-floppy"></i> Guardar</button>
-    </div>`;
-    return;
-  }
-  // ready
-  body.innerHTML = `
-    <div class="card">
-      <h3><i class="ti ti-server"></i> Nameservers</h3>
-      <p><b>${esc(st.ns1)}</b> y <b>${esc(st.ns2)}</b> → <code>${esc(st.server_ip)}</code></p>
-    </div>
-    <div class="card">
-      <h3><i class="ti ti-list"></i> Zonas (dominios)</h3>
-      <div class="form-row">
-        <input type="text" id="dns-zone-name" placeholder="tudominio.com" style="width:240px">
-        <button class="btn btn-primary" onclick="dnsAddZone()">Añadir dominio</button>
-      </div>
-      <div id="dns-zones">Cargando…</div>
-    </div>
-    <div class="card" id="dns-zone-detail" style="display:none">
-      <h3><i class="ti ti-list-details"></i> Registros de <span id="dns-current-zone"></span></h3>
-      <div class="form-row">
-        <input type="text" id="dns-rec-name" placeholder="nombre (ej. www.tudominio.com)" style="width:220px">
-        <select id="dns-rec-type" onchange="dnsRecTypeChange()">
-          <option>A</option><option>AAAA</option><option>CNAME</option><option>MX</option><option>TXT</option>
-        </select>
-        <input type="text" id="dns-rec-value" placeholder="valor" style="width:200px">
-        <input type="number" id="dns-rec-prio" placeholder="prioridad" value="10" style="width:90px;display:none">
-        <input type="number" id="dns-rec-ttl" placeholder="TTL" value="3600" style="width:80px">
-        <button class="btn btn-primary" onclick="dnsAddRecord()">Añadir</button>
-      </div>
-      <div id="dns-records">Cargando…</div>
-      <h4 style="margin-top:16px"><i class="ti ti-arrow-guide"></i> Delegación</h4>
-      <div id="dns-delegation"></div>
-    </div>`;
-  loadDnsZones();
+  const r = await req('GET', '/ssl/dns-providers');
+  if (!r || r.error) { document.getElementById('dns-body').innerHTML = emptyState('alert-triangle', esc(r?.error || 'No se pudo cargar')); return; }
+  dnsProviders = r.providers;
+  const configured = dnsProviders.filter((p) => p.configured);
+  if (!configured.length) return dnsRenderSetup();
+  if (!configured.some((p) => p.id === dnsProvider)) dnsProvider = configured[0].id;
+  await dnsLoadZones();
 }
 
-async function dnsInstall() {
-  const con = document.getElementById('dns-console');
-  con.style.display = 'block'; con.textContent = '';
-  await dnsStream('/dns/install', {}, con);
+function dnsRenderSetup() {
+  dnsProvider = '';
+  document.getElementById('dns-body').innerHTML = `
+    <p style="font-size:13px;margin-bottom:10px">Conecta la cuenta donde están tus dominios. La credencial se comprueba con el proveedor y se guarda cifrada.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <select id="dns-setup-provider" onchange="document.getElementById('dns-setup-help').textContent=dnsHelp(this.value)">${dnsProviders.map((p) => `<option value="${esc(p.id)}">${esc(p.label)}</option>`).join('')}</select>
+      <input type="password" id="dns-setup-token" placeholder="Credencial de la API" style="flex:1;min-width:220px" autocomplete="off">
+      <button class="btn btn-primary" onclick="dnsSaveProvider()"><i class="ti ti-key"></i> Conectar</button>
+      ${dnsProviders.some((p) => p.configured) ? '<button class="btn" onclick="loadDns()">Cancelar</button>' : ''}
+    </div>
+    <p id="dns-setup-help" style="color:var(--text-muted);font-size:12px;margin-top:6px">${esc(dnsHelp(dnsProviders[0]?.id))}</p>`;
+}
+
+const dnsHelp = (id) => dnsProviders.find((p) => p.id === id)?.help || '';
+
+async function dnsSaveProvider() {
+  const provider = document.getElementById('dns-setup-provider').value;
+  const token = document.getElementById('dns-setup-token').value.trim();
+  if (!token) { toast('Pega la credencial de la API', 'error'); return; }
+  const r = await req('PUT', `/ssl/dns-providers/${encodeURIComponent(provider)}`, { token });
+  if (!r?.success) { toast(r?.error || 'No se pudo guardar la credencial', 'error'); return; }
+  toast('Cuenta conectada', 'success');
+  dnsProvider = provider;
   loadDns();
 }
 
-async function dnsSaveConfig() {
+async function dnsLoadZones() {
+  document.getElementById('dns-body').innerHTML = '<i class="ti ti-loader-2 ti-spin"></i> Cargando dominios…';
+  const r = await req('GET', dnsUrl());
+  if (!r || r.error) { dnsRenderHeader(); document.getElementById('dns-records').innerHTML = emptyState('alert-triangle', esc(r?.error || 'No se pudieron cargar los dominios')); return; }
+  dnsZones = r.zones;
+  if (!dnsZones.some((z) => z.id === dnsZone?.id)) dnsZone = dnsZones[0] || null;
+  dnsRenderHeader();
+  if (dnsZone) await dnsLoadRecords();
+  else document.getElementById('dns-records').innerHTML = emptyState('world', 'Esta cuenta no tiene dominios');
+}
+
+function dnsRenderHeader() {
+  const configured = dnsProviders.filter((p) => p.configured);
+  document.getElementById('dns-body').innerHTML = `
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px">
+      <select onchange="dnsPickProvider(this.value)" aria-label="Proveedor">${configured.map((p) => `<option value="${esc(p.id)}"${p.id === dnsProvider ? ' selected' : ''}>${esc(p.label)}</option>`).join('')}</select>
+      <select onchange="dnsPickZone(this.value)" aria-label="Dominio" style="min-width:200px">${dnsZones.map((z) => `<option value="${esc(z.id)}"${z.id === dnsZone?.id ? ' selected' : ''}>${esc(z.name)}</option>`).join('')}</select>
+      <input type="search" id="dns-filter" placeholder="Filtrar registros" oninput="dnsRenderRecords()" style="flex:1;min-width:160px">
+      <button class="btn btn-sm" onclick="dnsLoadZones()" title="Actualizar"><i class="ti ti-refresh"></i></button>
+      <button class="btn btn-sm" onclick="dnsRenderSetup()" title="Conectar otra cuenta"><i class="ti ti-key"></i> Cuentas</button>
+    </div>
+    <div id="dns-records"></div>
+    <div id="dns-form" style="margin-top:1.25rem;padding-top:1rem;border-top:1px solid var(--border)"></div>`;
+}
+
+function dnsPickProvider(p) { dnsProvider = p; dnsZone = null; dnsLoadZones(); }
+function dnsPickZone(id) { dnsZone = dnsZones.find((z) => z.id === id) || null; dnsLoadRecords(); }
+
+async function dnsLoadRecords() {
+  const box = document.getElementById('dns-records');
+  box.innerHTML = '<i class="ti ti-loader-2 ti-spin"></i> Cargando registros…';
+  const r = await req('GET', dnsUrl(`/${encodeURIComponent(dnsZone.id)}/records`));
+  if (!r || r.error) { box.innerHTML = emptyState('alert-triangle', esc(r?.error || 'No se pudieron cargar los registros')); return; }
+  dnsRecords = r.records.sort((a, b) => a.name.localeCompare(b.name) || a.type.localeCompare(b.type));
+  dnsEditing = null;
+  dnsRenderRecords();
+  dnsRenderForm();
+}
+
+// Nombre corto dentro de la zona: "www.tienda.es" → "www", "tienda.es" → "@".
+const dnsShort = (name) => (name === dnsZone.name ? '@' : name.endsWith('.' + dnsZone.name) ? name.slice(0, -dnsZone.name.length - 1) : name);
+
+function dnsRenderRecords() {
+  const q = (document.getElementById('dns-filter')?.value || '').toLowerCase();
+  const list = dnsRecords.filter((r) => !q || `${r.type} ${r.name} ${r.content}`.toLowerCase().includes(q));
+  const cf = dnsProvider === 'cloudflare';
+  const rows = list.map((r) => `<tr>
+      <td><span class="badge">${esc(r.type)}</span></td>
+      <td style="word-break:break-all">${esc(dnsShort(r.name))}</td>
+      <td style="word-break:break-all;max-width:380px"><code>${esc(r.content)}</code>${r.type === 'MX' ? ` <span style="color:var(--text-muted)">prio ${esc(String(r.prio))}</span>` : ''}</td>
+      <td>${r.ttl === 1 ? 'auto' : esc(String(r.ttl))}</td>
+      ${cf ? `<td>${r.proxied ? '<i class="ti ti-cloud" title="Pasa por el proxy de Cloudflare" style="color:var(--accent)"></i>' : ''}</td>` : ''}
+      <td style="white-space:nowrap">${r.editable ? `<button class="btn btn-sm" onclick="dnsEdit('${esc(r.id)}')" title="Editar"><i class="ti ti-pencil"></i></button> <button class="btn btn-sm btn-danger" onclick="dnsDelete('${esc(r.id)}')" title="Borrar"><i class="ti ti-trash"></i></button>` : '<span style="color:var(--text-muted);font-size:12px">solo lectura</span>'}</td>
+    </tr>`).join('');
+  document.getElementById('dns-records').innerHTML = list.length ? `<div class="table-wrap"><table>
+      <thead><tr><th>Tipo</th><th>Nombre</th><th>Contenido</th><th>TTL</th>${cf ? '<th>Proxy</th>' : ''}<th></th></tr></thead>
+      <tbody>${rows}</tbody></table></div>` : emptyState('search', q ? 'Ningún registro coincide' : 'Este dominio no tiene registros');
+}
+
+function dnsRenderForm() {
+  const e = dnsEditing && dnsRecords.find((r) => r.id === dnsEditing);
+  const cf = dnsProvider === 'cloudflare';
+  document.getElementById('dns-form').innerHTML = `
+    <div class="card-title" style="font-size:14px;margin-bottom:.75rem"><i class="ti ti-${e ? 'pencil' : 'plus'}"></i> ${e ? `Editar ${esc(e.type)} ${esc(dnsShort(e.name))}` : 'Añadir registro'}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <select id="dns-f-type" onchange="dnsFormType()" ${e ? 'disabled' : ''} aria-label="Tipo">${DNS_TYPES.map((t) => `<option${t === (e?.type || 'A') ? ' selected' : ''}>${t}</option>`).join('')}</select>
+      <input type="text" id="dns-f-name" placeholder="Nombre (www, @…)" value="${e ? esc(dnsShort(e.name)) : ''}" ${e ? 'disabled' : ''} style="width:160px" aria-label="Nombre">
+      <input type="text" id="dns-f-content" placeholder="Contenido" value="${e ? esc(e.content) : ''}" style="flex:1;min-width:200px" aria-label="Contenido">
+      <input type="number" id="dns-f-prio" placeholder="Prioridad" value="${e ? esc(String(e.prio)) : '10'}" min="0" max="65535" style="width:100px" aria-label="Prioridad">
+      <input type="number" id="dns-f-ttl" placeholder="TTL" value="${e && e.ttl !== 1 ? esc(String(e.ttl)) : '3600'}" min="60" max="86400" style="width:100px" aria-label="TTL en segundos">
+      ${cf ? `<label id="dns-f-proxied-wrap" style="display:flex;align-items:center;gap:6px;font-size:13px"><input type="checkbox" id="dns-f-proxied"${e?.proxied ? ' checked' : ''}> Proxy Cloudflare</label>` : ''}
+      <button class="btn btn-primary" onclick="dnsSave()"><i class="ti ti-device-floppy"></i> ${e ? 'Guardar' : 'Añadir'}</button>
+      ${e ? '<button class="btn" onclick="dnsCancelEdit()">Cancelar</button>' : `<button class="btn" onclick="dnsUseServerIp()" title="Rellena la IP pública de este servidor"><i class="ti ti-server"></i> IP de este servidor</button>`}
+    </div>
+    <p id="dns-f-hint" style="color:var(--text-muted);font-size:12px;margin-top:6px"></p>`;
+  dnsFormType();
+}
+
+const DNS_HINTS = {
+  A: 'IPv4 a la que apunta el nombre. Usa «IP de este servidor» para alojar aquí la web.',
+  AAAA: 'IPv6 a la que apunta el nombre.',
+  CNAME: 'Alias de otro nombre (p. ej. www → tienda.es). No vale en la raíz (@).',
+  MX: 'Servidor de correo del dominio (p. ej. mail.tienda.es) y su prioridad (menor = preferente).',
+  TXT: 'Texto libre: SPF, DKIM, DMARC o verificaciones de Google y otros.',
+  CAA: 'Qué autoridades pueden emitir certificados: 0 issue "letsencrypt.org".',
+};
+
+function dnsFormType() {
+  const t = document.getElementById('dns-f-type').value;
+  document.getElementById('dns-f-prio').style.display = t === 'MX' ? '' : 'none';
+  const px = document.getElementById('dns-f-proxied-wrap');
+  if (px) px.style.display = ['A', 'AAAA', 'CNAME'].includes(t) ? 'flex' : 'none';
+  document.getElementById('dns-f-hint').textContent = DNS_HINTS[t] || '';
+}
+
+function dnsUseServerIp() {
+  if (!window.serverIp) { toast('No se conoce la IP pública del servidor', 'error'); return; }
+  document.getElementById('dns-f-type').value = window.serverIp.includes(':') ? 'AAAA' : 'A';
+  document.getElementById('dns-f-content').value = window.serverIp;
+  dnsFormType();
+}
+
+function dnsEdit(id) { dnsEditing = id; dnsRenderForm(); document.getElementById('dns-f-content').focus(); }
+function dnsCancelEdit() { dnsEditing = null; dnsRenderForm(); }
+
+async function dnsSave() {
+  const v = (id) => document.getElementById(id)?.value;
   const body = {
-    ns1: document.getElementById('dns-ns1').value.trim(),
-    ns2: document.getElementById('dns-ns2').value.trim(),
-    server_ip: document.getElementById('dns-ip').value.trim(),
+    type: v('dns-f-type'), name: v('dns-f-name'), content: v('dns-f-content').trim(),
+    ttl: Number(v('dns-f-ttl')), prio: Number(v('dns-f-prio')), proxied: !!document.getElementById('dns-f-proxied')?.checked,
   };
-  const r = await req('POST', '/dns/config', body);
-  if (r && r.error) { alert(r.error); return; }
-  loadDns();
+  const path = dnsUrl(`/${encodeURIComponent(dnsZone.id)}/records${dnsEditing ? '/' + encodeURIComponent(dnsEditing) : ''}`);
+  const r = await req(dnsEditing ? 'PUT' : 'POST', path, body);
+  if (!r?.success) { toast(r?.error || 'No se pudo guardar el registro', 'error'); return; }
+  toast(dnsEditing ? 'Registro actualizado' : 'Registro añadido', 'success');
+  dnsLoadRecords();
 }
 
-async function loadDnsZones() {
-  const r = await req('GET', '/dns/zones');
-  const el = document.getElementById('dns-zones'); if (!el) return;
-  if (!r || r.error) { el.innerHTML = `<p class="muted">${esc((r && r.error) || 'No se pudieron cargar')}</p>`; return; }
-  if (!r.zones.length) { el.innerHTML = '<div class="empty-state">' + emptyState('world-search', 'Sin zonas DNS aún — crea la primera con el formulario de arriba') + '</div>'; return; }
-  el.innerHTML = '<div class="table-wrap"><table class="table"><tbody>' + r.zones.map((z) => `<tr>
-    <td>${esc(z.name)}</td>
-    <td style="text-align:right">
-      <button class="btn btn-sm" onclick="dnsOpenZone('${esc(z.name)}')"><i class="ti ti-edit"></i> Registros</button>
-      <button class="btn btn-sm btn-danger" onclick="dnsDeleteZone('${esc(z.name)}')"><i class="ti ti-trash"></i></button>
-    </td></tr>`).join('') + '</tbody></table></div>';
-}
-
-async function dnsAddZone() {
-  const domain = document.getElementById('dns-zone-name').value.trim();
-  const r = await req('POST', '/dns/zones', { domain });
-  if (r && r.error) { alert(r.error); return; }
-  document.getElementById('dns-zone-name').value = '';
-  loadDnsZones();
-}
-
-async function dnsDeleteZone(zone) {
-  if (!confirm(`¿Borrar el dominio ${zone} y todos sus registros?`)) return;
-  await req('DELETE', `/dns/zones/${encodeURIComponent(zone)}`);
-  document.getElementById('dns-zone-detail').style.display = 'none';
-  loadDnsZones();
-}
-
-let _dnsZone = null;
-function dnsOpenZone(zone) {
-  _dnsZone = zone;
-  document.getElementById('dns-zone-detail').style.display = 'block';
-  document.getElementById('dns-current-zone').textContent = zone;
-  document.getElementById('dns-rec-name').value = zone;
-  loadDnsRecords(); dnsDelegation();
-}
-
-function dnsRecTypeChange() {
-  const t = document.getElementById('dns-rec-type').value;
-  document.getElementById('dns-rec-prio').style.display = (t === 'MX') ? '' : 'none';
-}
-
-async function loadDnsRecords() {
-  const r = await req('GET', `/dns/zones/${encodeURIComponent(_dnsZone)}/records`);
-  const el = document.getElementById('dns-records'); if (!el) return;
-  if (!r || r.error) { el.innerHTML = `<p class="muted">${esc((r && r.error) || 'No se pudieron cargar')}</p>`; return; }
-  el.innerHTML = '<div class="table-wrap"><table class="table"><thead><tr><th>Nombre</th><th>Tipo</th><th>TTL</th><th>Valor</th><th></th></tr></thead><tbody>' +
-    r.records.map((rec) => `<tr>
-      <td><code>${esc(rec.name)}</code></td>
-      <td>${esc(rec.type)}</td>
-      <td>${esc(String(rec.ttl))}</td>
-      <td><code>${esc(rec.content)}</code></td>
-      <td style="text-align:right">${rec.type === 'SOA' || rec.type === 'NS' ? '' : `<button class="btn btn-sm btn-danger" onclick="dnsDeleteRecord('${esc(rec.name)}','${esc(rec.type)}')"><i class="ti ti-trash"></i></button>`}</td>
-    </tr>`).join('') + '</tbody></table></div>';
-}
-
-async function dnsAddRecord() {
-  const body = {
-    name: document.getElementById('dns-rec-name').value.trim(),
-    type: document.getElementById('dns-rec-type').value,
-    value: document.getElementById('dns-rec-value').value.trim(),
-    ttl: +document.getElementById('dns-rec-ttl').value || 3600,
-    priority: +document.getElementById('dns-rec-prio').value || 10,
-  };
-  const r = await req('POST', `/dns/zones/${encodeURIComponent(_dnsZone)}/records`, body);
-  if (r && r.error) { alert(r.error); return; }
-  document.getElementById('dns-rec-value').value = '';
-  loadDnsRecords();
-}
-
-async function dnsDeleteRecord(name, type) {
-  if (!confirm(`¿Borrar el registro ${type} ${name}?`)) return;
-  await req('DELETE', `/dns/zones/${encodeURIComponent(_dnsZone)}/records`, { name, type });
-  loadDnsRecords();
-}
-
-async function dnsDelegation() {
-  const r = await req('GET', `/dns/zones/${encodeURIComponent(_dnsZone)}/delegation`);
-  const el = document.getElementById('dns-delegation'); if (!el) return;
-  if (!r || r.error) { el.innerHTML = `<p class="muted">${esc((r && r.error) || 'No disponible')}</p>`; return; }
-  const estado = r.delegated
-    ? '<span style="color:#16a34a">✅ Delegación activa</span>'
-    : '<span style="color:#d97706">⚠️ Pendiente: cambia los NS del dominio en tu registrador</span>';
-  el.innerHTML = `<p>${estado}</p>
-    <p class="muted">Crea estos <b>glue records</b> en tu registrador y apunta los NS del dominio a ellos:</p>
-    <div class="table-wrap"><table class="table"><tbody>` +
-    r.glue.map((g) => `<tr><td>${esc(g.type)}</td><td><code>${esc(g.name)}</code></td><td><code>${esc(g.value)}</code></td></tr>`).join('') +
-    `</tbody></table></div>` +
-    (r.ns_found && r.ns_found.length ? `<p class="muted">NS detectados ahora: ${esc(r.ns_found.join(', '))}</p>` : '');
+async function dnsDelete(id) {
+  const rec = dnsRecords.find((r) => r.id === id);
+  if (!rec || !confirm(`¿Borrar el registro ${rec.type} ${dnsShort(rec.name)} → ${rec.content}?\nSi algo depende de él (web, correo) dejará de funcionar.`)) return;
+  const r = await req('DELETE', dnsUrl(`/${encodeURIComponent(dnsZone.id)}/records/${encodeURIComponent(id)}`));
+  if (!r?.success) { toast(r?.error || 'No se pudo borrar', 'error'); return; }
+  toast('Registro borrado', 'success');
+  dnsLoadRecords();
 }
 
 Object.assign(window, {
-  dnsAddRecord, dnsAddZone, dnsDelegation, dnsDeleteRecord, dnsDeleteZone, dnsInstall, dnsOpenZone, dnsRecTypeChange, dnsSaveConfig, dnsStream, loadDns, loadDnsRecords, loadDnsZones,
+  loadDns, dnsRenderSetup, dnsHelp, dnsSaveProvider, dnsLoadZones, dnsPickProvider, dnsPickZone,
+  dnsRenderRecords, dnsFormType, dnsUseServerIp, dnsEdit, dnsCancelEdit, dnsSave, dnsDelete,
 });

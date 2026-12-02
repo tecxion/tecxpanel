@@ -62,7 +62,7 @@ Está desarrollado como una **SPA (Single Page Application)** modular en el fron
 - ⏰ **Tareas Programadas (Cron)**: Crea y gestiona tareas cron desde la UI con un **constructor guiado** (cada minuto/hora/día/semana/mes o modo avanzado), actívalas/desactívalas, edítalas y consulta el **log de salida de cada tarea**. El panel gestiona solo sus propias tareas sin tocar el resto del crontab.
 - 📧 **Correo Electrónico**: Servidor de correo autohospedado con **docker-mailserver** (Postfix + Dovecot + Rspamd + DKIM) en un solo contenedor. Instálalo desde el panel, configura el hostname con **TLS automático** (Certbot), gestiona **buzones** y **alias**, genera **DKIM** y consulta los **registros DNS** (MX/SPF/DKIM/DMARC) a añadir.
 - 📬 **Webmail Roundcube**: interfaz web de correo instalable con un clic desde la página Correo, y publicación automática de los registros DNS (MX/SPF/DKIM/DMARC) en el DNS del panel. Avisos por Telegram/email cuando un certificado SSL está a punto de caducar.
-- 🌐 **DNS Autoritativo**: Convierte el VPS en servidor DNS con **PowerDNS**. Configura tus nameservers (ns1/ns2), crea **zonas** (dominios) y gestiona **registros** (A, AAAA, CNAME, MX, TXT) desde el panel. Incluye los **glue records** a poner en tu registrador y una **verificación de delegación**.
+- 🌐 **DNS**: gestiona los **registros** (A, AAAA, CNAME, MX, TXT, CAA) de tus dominios en **Cloudflare** o **IONOS** desde el panel, con su API (credencial cifrada). NS y SOA quedan en solo lectura.
 - ⚡ **Plugins del Servidor**: Instalador no interactivo de dependencias críticas: **Docker**, **phpMyAdmin** (puerto 8081), **Adminer** (puerto 8082, gestiona MySQL y PostgreSQL), **Redis**, **Fail2Ban**, **Composer** y **Certbot**.
 - 🐳 **Contenedores Docker**: Gestión completa de Docker sin usar la CLI: lista, arranca, detén, reinicia y elimina contenedores, y consulta sus **logs** en vivo. Despliega aplicaciones desde repositorios privados o públicos de GitHub con **re-despliegue automático en 1 clic** ("Actualizar desde Git") que guarda la configuración y el **token cifrado en reposo (AES-256-GCM)** en SQLite, descargando los últimos cambios y reconstruyendo el contenedor sin pedir credenciales. Permite crear contenedores desde imágenes del registro o compilando un Dockerfile/plantillas integradas (Node, Python, PHP, Estático), con mapeo de puertos, variables de entorno, **volúmenes persistentes** y proxy Nginx + SSL opcional por dominio. Incluye editor de **Dockerfile** y de **docker-compose** con despliegue en un clic.
 - 🔗 **Workflows (n8n)**: Integración nativa de **n8n** para automatización de flujos. Instala n8n como contenedor Docker (volumen persistente y proxy Nginx opcional) desde el propio panel, con **barra de progreso de descarga en vivo**. Conecta tu API key (cifrada en reposo) y gestiona tus workflows sin salir de TecXPaneL: lístalos, actívalos/desactívalos, consulta las ejecuciones recientes y abre el editor de n8n con un clic.
@@ -85,7 +85,7 @@ Está desarrollado como una **SPA (Single Page Application)** modular en el fron
 
 ---
 
-## 🆕 Novedades 2.1 → 2.17
+## 🆕 Novedades 2.1 → 2.18
 
 Resumen de lo añadido tras la v2.0 (detalle completo en [`CHANGELOG.md`](CHANGELOG.md)):
 
@@ -105,6 +105,7 @@ Resumen de lo añadido tras la v2.0 (detalle completo en [`CHANGELOG.md`](CHANGE
 | **2.15** | **Catálogo ampliado**: Gitea, Plausible, Immich, Supabase, MinIO y Ollama + Open WebUI, con un modo **Docker Compose** que fija versiones, genera los secretos y nunca deja puertos abiertos a Internet. |
 | **2.16** | **Editor de código** en Archivos y en el `.env` de las apps: resaltado, números de línea, buscar y reemplazar, Ctrl/Cmd+S. |
 | **2.17** | **Asistente IA** en el panel: un chat con Claude que consulta tu servidor y pide permiso antes de reiniciar, hacer copias o renovar SSL. |
+| **2.18** | **Página DNS** con la API de **Cloudflare** o **IONOS**: registros A, AAAA, CNAME, MX, TXT y CAA de tus dominios desde el panel, con botón «IP de este servidor». |
 | **2.14** | **Seguridad por sitio**: límite de peticiones por IP, **bloqueo por país** (GeoIP de DB-IP) y **WAF básico**, con vuelta atrás automática si Nginx no acepta la configuración. |
 | **2.13** | **Certificado wildcard** `*.midominio.es` por reto DNS con la API de **Cloudflare** o **IONOS** (credencial cifrada, renovación automática) y botón **Usar en sitio** para activarlo en cualquier subdominio. |
 | **2.12** | **Staging de sitios**: copia de pruebas en un clic (con su propia base de datos y WordPress ajustado solo), **Publicar** a producción conservando su configuración y subidas, y **deshacer la publicación**. |

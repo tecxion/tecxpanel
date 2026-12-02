@@ -57,7 +57,7 @@ window.initApp = initApp;
 
 async function loadTemplates() {
   const pages = ['dashboard','terminal','websites','databases','docker','n8n','catalog',
-    'backups','cron','assistant','mail','files','firewall','ssl','logs','plugins','help','settings']; // 'apps' fusionado en 'websites'; 'dns' desactivado (sección no depurada)
+    'backups','cron','assistant','dns','mail','files','firewall','ssl','logs','plugins','help','settings']; // 'apps' fusionado en 'websites'
   const tasks = [
     fetch('views/sidebar.html').then(r=>r.text()).then(h=>{const m=document.getElementById('sidebar-mount');if(m)m.innerHTML=h}),
     fetch('views/modals.html').then(r=>r.text()).then(h=>{const m=document.getElementById('modals-mount');if(m)m.innerHTML=h}),
@@ -80,7 +80,7 @@ async function checkAuth() {
 // invalide la caché del navegador/nginx (que sirve JS con `immutable`); sin
 // esto quedaban módulos viejos servidos (p. ej. terminal.js sin la carga lazy
 // de xterm → "no se pudo cargar xterm.js"). SUBIR al cambiar cualquier página.
-const ASSET_V = '20261202g';
+const ASSET_V = '20261202h';
 const imp = (name) => import(`./${name}.js?v=${ASSET_V}`);
 const PAGE_IMPORTS = {
   auth:        () => imp('auth'),
@@ -100,7 +100,7 @@ const PAGE_IMPORTS = {
   catalog:     () => imp('catalog'),
   backups:     () => imp('backups'),
   mail:        () => imp('mail'),
-  // dns:         () => imp('dns'), // DNS desactivado (sección no depurada)
+  dns:         () => imp('dns'),
   cron:        () => imp('cron'),
   assistant:   () => imp('assistant'),
   docker:      () => imp('docker'),

@@ -15,7 +15,7 @@ const PALETTE_SECTIONS = [
   { page: 'cron',      label: 'Tareas programadas', alias: 'cron crontab', icon: 'clock' },
   { page: 'assistant', label: 'Asistente IA', alias: 'ia ai claude chat ayuda', icon: 'robot' },
   { page: 'mail',      label: 'Correo', alias: 'email buzones mail', icon: 'mail' },
-  // DNS desactivado (sección no depurada): { page: 'dns', label: 'DNS', alias: 'zonas registros powerdns', icon: 'world-search' },
+  { page: 'dns',       label: 'DNS', alias: 'zonas registros dominios cloudflare ionos', icon: 'world' },
   { page: 'files',     label: 'Gestor de Archivos', alias: 'ficheros archivos explorador', icon: 'folder' },
   { page: 'firewall',  label: 'Firewall UFW', alias: 'cortafuegos puertos reglas', icon: 'shield' },
   { page: 'ssl',       label: 'Certificados SSL', alias: 'https certbot letsencrypt', icon: 'certificate' },

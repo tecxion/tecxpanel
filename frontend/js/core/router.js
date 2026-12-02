@@ -8,7 +8,7 @@ const titles = {
   files: 'Gestor de Archivos', firewall: 'Firewall UFW', ssl: 'Certificados SSL',
   plugins: 'Plugins', help: 'Manual de uso', settings: 'Ajustes', docker: 'Docker',
   n8n: 'Workflows', backups: 'Copias de seguridad', cron: 'Tareas programadas', assistant: 'Asistente IA',
-  mail: 'Correo Electrónico', catalog: 'Catálogo de aplicaciones', // dns: 'DNS' desactivado (sección no depurada)
+  mail: 'Correo Electrónico', catalog: 'Catálogo de aplicaciones', dns: 'DNS'
 };
 
 // Lazy page loaders — una vez importada la página, se cachea.
@@ -33,7 +33,7 @@ const PAGE_TABLE = {
   cron:      () => Promise.resolve(window.loadCron?.()),
   mail:      () => Promise.resolve(window.loadMail?.()),
   assistant: () => Promise.resolve(window.loadAssistant?.()),
-  // dns:       () => Promise.resolve(window.loadDns?.()), // DNS desactivado (sección no depurada)
+  dns:       () => Promise.resolve(window.loadDns?.()),
 };
 
 let current = 'dashboard';
