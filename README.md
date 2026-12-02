@@ -85,7 +85,7 @@ Está desarrollado como una **SPA (Single Page Application)** modular en el fron
 
 ---
 
-## 🆕 Novedades 2.1 → 2.14
+## 🆕 Novedades 2.1 → 2.15
 
 Resumen de lo añadido tras la v2.0 (detalle completo en [`CHANGELOG.md`](CHANGELOG.md)):
 
@@ -102,6 +102,7 @@ Resumen de lo añadido tras la v2.0 (detalle completo en [`CHANGELOG.md`](CHANGE
 | **2.9** | **Historial de métricas**: CPU, RAM, disco y peticiones por sitio de las últimas 24 h / 7 / 30 días en el panel principal, y aviso por Telegram/email si al ritmo actual **el disco se llenará en menos de una semana**. |
 | **2.10** | **Historial de cambios que se puede deshacer** en el `.env` de las apps (validación al guardar, versiones anteriores con «Ver» y «Restaurar») y en las tareas cron (deshacer crear, editar, pausar o borrar). Guardado cifrado. |
 | **2.11** | **Más avisos**: CPU o RAM altas durante 30 min, app caída o reiniciándose en bucle y webs con muchos errores 5xx (también se ven por sitio en el Historial). |
+| **2.15** | **Catálogo ampliado**: Gitea, Plausible, Immich, Supabase, MinIO y Ollama + Open WebUI, con un modo **Docker Compose** que fija versiones, genera los secretos y nunca deja puertos abiertos a Internet. |
 | **2.14** | **Seguridad por sitio**: límite de peticiones por IP, **bloqueo por país** (GeoIP de DB-IP) y **WAF básico**, con vuelta atrás automática si Nginx no acepta la configuración. |
 | **2.13** | **Certificado wildcard** `*.midominio.es` por reto DNS con la API de **Cloudflare** o **IONOS** (credencial cifrada, renovación automática) y botón **Usar en sitio** para activarlo en cualquier subdominio. |
 | **2.12** | **Staging de sitios**: copia de pruebas en un clic (con su propia base de datos y WordPress ajustado solo), **Publicar** a producción conservando su configuración y subidas, y **deshacer la publicación**. |

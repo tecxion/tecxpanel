@@ -35,7 +35,7 @@ router.get('/', wrap(async (req, res) => {
     const st = await engine.getInstallStatus(e.id);
     apps.push({
       id: e.id, name: e.name, description: e.description, icon: e.icon,
-      modes: e.modes, db: e.db, ...st,
+      modes: e.modes, db: e.db, note: e.note || null, ...st,
     });
   }
   ok(res, { apps });

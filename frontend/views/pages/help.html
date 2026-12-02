@@ -21,7 +21,7 @@
   </div>
   <div class="txhelp">
 
-    <p>Guía rápida de cada sección del panel (versión <strong>2.14</strong>). Cada apartado indica su dificultad: <span class="lv b">Básico</span> <span class="lv i">Intermedio</span> <span class="lv a">Avanzado</span>. Para guías paso a paso, conceptos y glosario, consulta la <a href="https://github.com/tecxion/tecxpanel/wiki" target="_blank" rel="noopener">wiki del proyecto</a>.</p>
+    <p>Guía rápida de cada sección del panel (versión <strong>2.15</strong>). Cada apartado indica su dificultad: <span class="lv b">Básico</span> <span class="lv i">Intermedio</span> <span class="lv a">Avanzado</span>. Para guías paso a paso, conceptos y glosario, consulta la <a href="https://github.com/tecxion/tecxpanel/wiki" target="_blank" rel="noopener">wiki del proyecto</a>.</p>
     <p class="tip"><strong>¿Primera vez?</strong> El orden recomendado es: apunta tu dominio a la IP del VPS (registros <strong>A</strong> de <code>@</code> y <code>www</code>) → crea el sitio en <strong>Sitios y apps</strong> → activa HTTPS en <strong>SSL / HTTPS</strong> → programa <strong>Copias de seguridad</strong> → configura las <strong>Notificaciones</strong>. Atajo: <strong>Ctrl+K</strong> (Cmd+K en Mac) busca cualquier sección o recurso.</p>
 
     <h3><i class="ti ti-layout-dashboard"></i> Dashboard <span class="lv b">Básico</span></h3>
@@ -92,6 +92,7 @@
 
     <h3><i class="ti ti-apps"></i> Catálogo apps <span class="lv b">Básico</span></h3>
     <p>Instala con un clic <strong>WordPress</strong>, <strong>Ghost</strong>, <strong>Nextcloud</strong>, <strong>Vaultwarden</strong> y <strong>Uptime Kuma</strong>, en Docker, nativo (PHP-FPM) o PM2, con dominio y HTTPS opcionales. El panel crea la base de datos y deshace la instalación si algo falla.</p>
+    <p><span class="nv">2.15</span> También <strong>Gitea</strong> (Git), <strong>Plausible</strong> (estadísticas), <strong>Immich</strong> (fotos), <strong>Supabase</strong> (backend), <strong>MinIO</strong> (S3) y <strong>Ollama + Open WebUI</strong> (IA local), en modo <strong>Docker Compose</strong>. Las contraseñas que generan se muestran una vez al terminar y se guardan en <code>/opt/txpl/data/catalog/&lt;app&gt;/.env</code>. Revisa el aviso de cada app: algunas necesitan 2-4 GB de RAM libres, y en Immich y Open WebUI la primera cuenta que se registra es la de administrador.</p>
 
     <h3><i class="ti ti-database"></i> Bases de datos <span class="lv b">Básico</span></h3>
     <p>Crea bases <strong>MySQL/MariaDB</strong> o <strong>PostgreSQL</strong>: el panel genera usuario y contraseña segura (guardada cifrada). En la lista puedes <strong>ver</strong> la contraseña (icono del ojo), <strong>cambiarla</strong>, <strong>probar la conexión</strong>, <strong>descargar</strong> una copia y <strong>restaurar</strong>. Conexión desde tu app: host <code>localhost</code>, puerto <code>3306</code> (MySQL) o <code>5432</code> (PostgreSQL).</p>

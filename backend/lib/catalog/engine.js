@@ -25,6 +25,8 @@ const { queries } = require('../../database');
 
 const DOCKER_SOCKET = '/var/run/docker.sock';
 const APPS_DIR = '/opt/txpl-apps';
+// Carga diferida: compose-engine no depende de este módulo, pero así se evita el ciclo al arrancar.
+const composeEngine = () => require('./compose-engine');
 // Sin límite de tiempo para procesos largos (regla del repo).
 const LONG = { timeout: 0, maxBuffer: 64 * 1024 * 1024 };
 
@@ -426,6 +428,7 @@ async function installApp(appId, opts, write) {
   if (opts.mode === 'docker') return installDocker(entry, opts, write);
   if (opts.mode === 'native') return installNativePhp(entry, opts, write);   // Task 5
   if (opts.mode === 'pm2') return installPm2(entry, opts, write);            // Task 6
+  if (opts.mode === 'compose') return composeEngine().installCompose(entry, opts, write, { findFreePort, setupProxy });
   const e = new Error('Modo no soportado.');
   e.http = 400;
   throw e;
@@ -436,7 +439,9 @@ async function getInstallStatus(appId) {
   const row = queries.getCatalogInstall.get(appId);
   if (!row) return { installed: false, mode: null, domain: null, port: null, running: false };
   let running = false;
-  if (row.mode === 'docker') {
+  if (row.mode === 'compose') {
+    running = await composeEngine().isRunning(appId, dockerRequest).catch(() => false);
+  } else if (row.mode === 'docker') {
     try {
       const r = await dockerRequest('GET', '/containers/json?all=1');
       if (r.statusCode < 400) {
@@ -465,7 +470,9 @@ async function getInstallStatus(appId) {
 async function controlApp(appId, action) {
   const row = queries.getCatalogInstall.get(appId);
   if (!row) { const e = new Error('La app no está instalada.'); e.http = 404; throw e; }
-  if (row.mode === 'docker') {
+  if (row.mode === 'compose') {
+    await composeEngine().control(appId, action);
+  } else if (row.mode === 'docker') {
     const r = await dockerRequest('POST', `/containers/${row.ref}/${action}`);
     if (r.statusCode >= 400) { const e = new Error(`Error al ${action}: ${r.body.toString()}`); e.http = 502; throw e; }
   } else if (row.mode === 'pm2') {
@@ -486,7 +493,9 @@ async function uninstallApp(appId, { purgeData = false, purgeDb = false } = {}, 
   if (!entry || !row) { const e = new Error('La app no está instalada.'); e.http = 404; throw e; }
   write(`▶ Desinstalando ${entry.name}...\n`);
   try {
-    if (row.mode === 'docker') {
+    if (row.mode === 'compose') {
+      await composeEngine().uninstall(appId, purgeData, write);
+    } else if (row.mode === 'docker') {
       write('⏳ Parando y borrando el contenedor...\n');
       await dockerRequest('DELETE', `/containers/${row.ref}?force=1&v=0`).catch(() => {});
       if (purgeData) {

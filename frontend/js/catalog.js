@@ -1,8 +1,8 @@
-// TecXPaneL — catalog (apps one-click: WordPress, Ghost, Nextcloud, Vaultwarden, Uptime Kuma)
+// TecXPaneL — catalog (apps one-click: WordPress, Ghost, Nextcloud, Vaultwarden, Uptime Kuma, Gitea, Plausible, Immich, Supabase, MinIO, Ollama)
 
 // ── Catálogo de aplicaciones ───────────────────────────────────
 // Etiquetas legibles de cada modo de despliegue soportado.
-const CATALOG_MODE_LABELS = { docker: 'Docker', native: 'Nativo (PHP)', pm2: 'PM2 (Node)' };
+const CATALOG_MODE_LABELS = { docker: 'Docker', native: 'Nativo (PHP)', pm2: 'PM2 (Node)', compose: 'Docker Compose' };
 
 // loadCatalog: pide GET /api/catalog y pinta una tarjeta por app (instalada o no).
 async function loadCatalog() {
@@ -93,6 +93,7 @@ function catalogInstallModal(id) {
         <div class="form-group">
           <label><input type="checkbox" id="cat-ssl"> Emitir SSL (requiere DNS apuntando aquí)</label>
         </div>
+        ${app.note ? `<p style="font-size:12px;color:var(--text-muted)"><i class="ti ti-info-circle"></i> ${esc(app.note)}</p>` : ''}
         ${app.db ? `<p style="font-size:12px;color:var(--text-muted)"><i class="ti ti-info-circle"></i> Se creará una base de datos ${esc(String(app.db).toUpperCase())} gestionada por el panel.</p>` : ''}
       </div>
       <div class="modal-footer">

@@ -8,6 +8,16 @@ Versionado `MAYOR.MENOR.PARCHE`, empezando en 2.0.0:
 Para publicar una versión: editar `VERSION` y `package.json`, añadir su sección aquí
 (`## X.Y.Z — fecha`) y hacer push a `main`. Los paneles detectan el cambio de `VERSION`.
 
+## 2.15.0 — 2026-12-02
+
+- **Seis apps nuevas en el Catálogo**: **Gitea** (repositorios Git), **Plausible Analytics** (estadísticas web sin cookies), **Immich** (copia de fotos y vídeos), **Supabase** (backend sobre PostgreSQL), **MinIO** (almacenamiento S3) y **Ollama + Open WebUI** (IA local con interfaz de chat).
+- Nuevo modo de instalación **Docker Compose** para apps de varios contenedores. Usa los ficheros oficiales de cada proyecto fijados a una versión (Immich v3.4.2, Supabase self-hosted v0.8.6, Plausible CE v3.2.2) o plantillas propias con imágenes fijadas (Gitea 28.4.0, Ollama 0.40.19, Open WebUI v0.13.5).
+  - Los secretos se generan en cada instalación y se guardan en un `.env` con permisos 0600 en `/opt/txpl/data/catalog/<app>/`. Las credenciales se muestran una vez al terminar.
+  - **Seguridad**: Docker se salta UFW, así que todo puerto publicado se ata a `127.0.0.1` y se comprueba con `docker compose config` antes de arrancar; si alguno quedara abierto a Internet, la instalación se cancela.
+  - Si algo falla se deshace todo. Al reinstalar nunca se pisa la carpeta de una instalación anterior (puede tener tus datos, como las fotos de Immich).
+- **MinIO** usa el fork comunitario `pgsty/minio`: MinIO dejó de publicar imágenes Docker oficiales.
+- Cada app del catálogo puede mostrar avisos (RAM necesaria, primer usuario administrador…) en la ventana de instalación.
+
 ## 2.14.0 — 2026-12-02
 
 - **Seguridad por sitio**: botón 🛡 en cada sitio web con tres protecciones que se aplican en Nginx:

@@ -8,14 +8,15 @@ const {
 } = require('../lib/catalog');
 
 test('CATALOG: integridad de todas las entradas', () => {
-  assert.ok(Array.isArray(CATALOG) && CATALOG.length === 5);
+  assert.ok(Array.isArray(CATALOG) && CATALOG.length === 11);
   const ids = CATALOG.map((e) => e.id);
-  assert.deepStrictEqual(ids.sort(), ['ghost', 'nextcloud', 'uptime-kuma', 'vaultwarden', 'wordpress']);
+  assert.deepStrictEqual(ids.sort(), ['ghost', 'gitea', 'immich', 'minio', 'nextcloud', 'ollama', 'plausible', 'supabase', 'uptime-kuma', 'vaultwarden', 'wordpress']);
   for (const e of CATALOG) {
     assert.ok(/^[a-z0-9-]+$/.test(e.id), `id inválido: ${e.id}`);
     assert.ok(e.name && e.description, `${e.id}: falta name/description`);
     assert.ok(Array.isArray(e.modes) && e.modes.length >= 1, `${e.id}: modes vacío`);
-    for (const m of e.modes) assert.ok(['docker', 'native', 'pm2'].includes(m), `${e.id}: modo ${m}`);
+    for (const m of e.modes) assert.ok(['docker', 'native', 'pm2', 'compose'].includes(m), `${e.id}: modo ${m}`);
+    if (e.modes.includes('compose')) assert.ok(require('../lib/catalog/compose').RECIPES[e.id], `${e.id}: receta compose`);
     // Toda app con modo docker declara imagen con TAG FIJADO (nunca vacío ni 'latest' implícito)
     if (e.modes.includes('docker')) {
       assert.ok(e.docker && e.docker.image && e.docker.tag, `${e.id}: docker.image/tag`);
