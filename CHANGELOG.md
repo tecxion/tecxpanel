@@ -8,6 +8,10 @@ Versionado `MAYOR.MENOR.PARCHE`, empezando en 2.0.0:
 Para publicar una versión: editar `VERSION` y `package.json`, añadir su sección aquí
 (`## X.Y.Z — fecha`) y hacer push a `main`. Los paneles detectan el cambio de `VERSION`.
 
+## 2.18.1 — 2026-12-03
+
+- **PowerDNS en bucle**: en servidores donde la antigua página DNS instaló PowerDNS, `pdns.service` quedaba habilitado y, si no podía usar el puerto 53 (*Unable to bind to UDP socket*), systemd lo reintentaba sin parar y llenaba el log. El actualizador ahora lo **desactiva** si está habilitado pero no funciona (no borra nada; un PowerDNS que funciona no se toca). El panel ya no usa PowerDNS desde la 2.18.
+
 ## 2.18.0 — 2026-12-02
 
 - **Vuelve la página DNS**, ahora conectada a la API de **Cloudflare** o **IONOS**: elige la cuenta y el dominio y gestiona sus registros **A, AAAA, CNAME, MX, TXT y CAA** (añadir, editar contenido/TTL/prioridad y borrar). En Cloudflare, también el **proxy** (nube naranja).
