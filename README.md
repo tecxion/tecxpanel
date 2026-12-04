@@ -85,7 +85,7 @@ Está desarrollado como una **SPA (Single Page Application)** modular en el fron
 
 ---
 
-## 🆕 Novedades 2.1 → 2.19
+## 🆕 Novedades 2.1 → 2.20
 
 Resumen de lo añadido tras la v2.0 (detalle completo en [`CHANGELOG.md`](CHANGELOG.md)):
 
@@ -106,6 +106,7 @@ Resumen de lo añadido tras la v2.0 (detalle completo en [`CHANGELOG.md`](CHANGE
 | **2.16** | **Editor de código** en Archivos y en el `.env` de las apps: resaltado, números de línea, buscar y reemplazar, Ctrl/Cmd+S. |
 | **2.17** | **Asistente IA** en el panel: un chat con Claude que consulta tu servidor y pide permiso antes de reiniciar, hacer copias o renovar SSL. |
 | **2.18** | **Página DNS** con la API de **Cloudflare** o **IONOS**: registros A, AAAA, CNAME, MX, TXT y CAA de tus dominios desde el panel, con botón «IP de este servidor». |
+| **2.20** | **Copias incrementales con restic** en tu destino S3/SFTP: suben solo lo que cambió, cifradas, con 7 diarias, 4 semanales y 12 mensuales. |
 | **2.19** | **Actualizar apps Node sin cortes**: arrancan en modo cluster de PM2 (1 instancia, misma RAM) y la versión nueva entra antes de parar la vieja. |
 | **2.14** | **Seguridad por sitio**: límite de peticiones por IP, **bloqueo por país** (GeoIP de DB-IP) y **WAF básico**, con vuelta atrás automática si Nginx no acepta la configuración. |
 | **2.13** | **Certificado wildcard** `*.midominio.es` por reto DNS con la API de **Cloudflare** o **IONOS** (credencial cifrada, renovación automática) y botón **Usar en sitio** para activarlo en cualquier subdominio. |
@@ -497,6 +498,20 @@ MinIO, DigitalOcean Spaces, SFTP…). Configúralo en la tarjeta **Destino remot
 > Si activas el cifrado, guarda la passphrase **fuera del VPS**. Sin ella no podrás
 > descifrar los backups remotos si pierdes el servidor por completo (es un caso
 > típico de "huevo y gallina" en la recuperación ante desastres).
+
+### Copias incrementales (restic)
+
+Con el destino remoto configurado, la tarjeta **Copias incrementales** activa
+[restic](https://restic.net) (el panel lo instala si falta). Cada copia sube **solo lo
+que cambió** desde la anterior, va **siempre cifrada** con tu contraseña y se conservan
+7 diarias, 4 semanales y 12 mensuales. Con ellas activas, la **programación** hace
+copias incrementales en vez de `.tar.gz` locales. **Restaurar** descarga la copia como
+un backup local normal (con su snapshot de seguridad) y lo aplica entero.
+
+> [!WARNING]
+> Guarda la contraseña de restic **fuera del VPS**: sin ella nadie puede recuperar las
+> copias. En un VPS nuevo, activa las copias incrementales con la **misma** contraseña
+> y el mismo destino para ver y restaurar las que ya había.
 
 > [!NOTE]
 > `rclone` se instala desde **Plugins**. Las credenciales se guardan **cifradas** y

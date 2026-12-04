@@ -96,7 +96,8 @@ function resolveResourceItems(selection, { skipMissing = false, onSkip } = {}) {
   return items;
 }
 
-async function dumpItem(item, stageDir, write) {
+// raw=true (copias de restic): SQL y tar sin comprimir; item.path ya viene sin .gz.
+async function dumpItem(item, stageDir, write, { raw = false } = {}) {
   const dest = path.join(stageDir, item.path);
   fs.mkdirSync(path.dirname(dest), { recursive: true });
   if (item.class === 'db-mysql') {
@@ -104,24 +105,25 @@ async function dumpItem(item, stageDir, write) {
     const build = await resolveMysqlBuild();
     const { cmd, args } = build('mysqldump', ['--single-transaction', '--routines', '--triggers', item.name]);
     const out = await run(cmd, args, { timeout: 0, maxBuffer: 512 * 1024 * 1024 });
-    fs.writeFileSync(dest, require('zlib').gzipSync(Buffer.from(out)));
+    fs.writeFileSync(dest, raw ? out : require('zlib').gzipSync(Buffer.from(out)));
   } else if (item.class === 'db-pg') {
     emit(write, `🐘 PostgreSQL: ${item.name}`);
     const { cmd, args } = B.commands.pgDumpArgs(item.name);
     const out = await run(cmd, args, { timeout: 0, maxBuffer: 512 * 1024 * 1024 });
-    fs.writeFileSync(dest, require('zlib').gzipSync(Buffer.from(out)));
+    fs.writeFileSync(dest, raw ? out : require('zlib').gzipSync(Buffer.from(out)));
   } else if (item.class === 'site') {
     emit(write, `🌐 Sitio: ${item.name}`);
     const siteStage = fs.mkdtempSync(path.join(os.tmpdir(), 'txpl-site-'));
-    fs.cpSync(path.join(SITES_DIR, item.name), path.join(siteStage, 'www'), { recursive: true });
+    // Fechas originales: así el tar sale igual si no cambió nada (restic lo reaprovecha).
+    fs.cpSync(path.join(SITES_DIR, item.name), path.join(siteStage, 'www'), { recursive: true, preserveTimestamps: true });
     const vhost = path.join(nginx.NGINX_AVAILABLE, item.name);
     if (fs.existsSync(vhost)) fs.copyFileSync(vhost, path.join(siteStage, 'nginx.conf'));
-    await run('tar', ['-czf', dest, '-C', siteStage, '.'], { timeout: 0, maxBuffer: 64 * 1024 * 1024 });
+    await run('tar', [raw ? '-cf' : '-czf', dest, '-C', siteStage, '.'], { timeout: 0, maxBuffer: 64 * 1024 * 1024 });
     fs.rmSync(siteStage, { recursive: true, force: true });
   } else if (item.class === 'app') {
     emit(write, `📦 App: ${item.name}`);
     if (!item._appPath || !fs.existsSync(item._appPath)) throw new Error(`No se encontró el directorio de la app ${item.name}`);
-    const { cmd, args } = B.commands.appTarArgs(item._appPath, dest);
+    const { cmd, args } = B.commands.appTarArgs(item._appPath, dest, { gzip: !raw });
     await run(cmd, args, { timeout: 0, maxBuffer: 64 * 1024 * 1024 });
   } else if (item.class === 'panel') {
     emit(write, '📋 Config del panel');
@@ -186,6 +188,12 @@ async function readManifest(filename) {
   return B.manifest.parseManifest(out);
 }
 
+// Las copias traídas de restic llevan el SQL sin comprimir (.sql); las normales, .sql.gz.
+const readSql = (file) => {
+  const buf = fs.readFileSync(file);
+  return (file.endsWith('.gz') ? require('zlib').gunzipSync(buf) : buf).toString();
+};
+
 async function restoreItem({ filename, item, write }) {
   if (!B.manifest.isValidBackupFilename(filename)) throw new Error('Nombre de backup inválido');
   if (typeof item.path !== 'string' || item.path.includes('..') || path.isAbsolute(item.path)) {
@@ -202,19 +210,19 @@ async function restoreItem({ filename, item, write }) {
 
     if (item.class === 'db-mysql') {
       emit(write, `🐬 Restaurando MySQL: ${item.name}`);
-      const sql = require('zlib').gunzipSync(fs.readFileSync(extracted)).toString();
+      const sql = readSql(extracted);
       const build = await resolveMysqlBuild();
       const { cmd, args } = build('mysql', [item.name]);
       await runInput(cmd, args, sql);
     } else if (item.class === 'db-pg') {
       emit(write, `🐘 Restaurando PostgreSQL: ${item.name}`);
-      const sql = require('zlib').gunzipSync(fs.readFileSync(extracted)).toString();
+      const sql = readSql(extracted);
       await runInput('sudo', ['-u', 'postgres', 'psql', '-d', item.name], sql);
     } else if (item.class === 'site') {
       emit(write, `🌐 Restaurando sitio: ${item.name}`);
       const siteTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'txpl-site-r-'));
       try {
-        await run('tar', ['-xzf', extracted, '--no-absolute-names', '--no-same-owner', '--no-same-permissions', '-C', siteTmp], { timeout: 0, maxBuffer: 64 * 1024 * 1024 });
+        await run('tar', ['-xf', extracted, '--no-absolute-names', '--no-same-owner', '--no-same-permissions', '-C', siteTmp], { timeout: 0, maxBuffer: 64 * 1024 * 1024 });
         const wwwDir = path.join(siteTmp, 'www');
         if (fs.existsSync(wwwDir)) fs.cpSync(wwwDir, path.join(SITES_DIR, item.name), { recursive: true });
         const conf = path.join(siteTmp, 'nginx.conf');
@@ -227,7 +235,7 @@ async function restoreItem({ filename, item, write }) {
       emit(write, `📦 Restaurando app: ${item.name}`);
       const app = getQueries().listApps.all().find((a) => a.name === item.name);
       if (!app || !app.path) throw new Error(`La app ${item.name} no existe en el panel`);
-      await run('tar', ['-xzf', extracted, '--no-absolute-names', '--no-same-owner', '--no-same-permissions', '-C', path.dirname(app.path)], { timeout: 0, maxBuffer: 64 * 1024 * 1024 });
+      await run('tar', ['-xf', extracted, '--no-absolute-names', '--no-same-owner', '--no-same-permissions', '-C', path.dirname(app.path)], { timeout: 0, maxBuffer: 64 * 1024 * 1024 });
       const aviso = checkBuildRequirements(app);
       if (aviso) { emit(write, `⚠️ ${aviso} No se reinicia automáticamente.`); }
       else { await runSafe('pm2', ['restart', app.pm2_name]); }
@@ -246,4 +254,4 @@ async function restoreItem({ filename, item, write }) {
   }
 }
 
-module.exports = { createBackup, readManifest, restoreItem, resolveResourceItems };
+module.exports = { createBackup, readManifest, restoreItem, resolveResourceItems, dumpItem };

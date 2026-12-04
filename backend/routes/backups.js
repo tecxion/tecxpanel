@@ -15,6 +15,7 @@ const B = require('../lib/backups');
 const engine = require('../lib/backupEngine');
 const { encryptSecret, decryptSecret } = require('../lib/crypto');
 const remote = require('../lib/backupRemote');
+const restic = require('../lib/restic/engine');
 
 const router = express.Router();
 const RUNNER_PATH = path.resolve(process.env.TXPL_DIR || '/opt/txpl', 'backend', 'backup-runner.js');
@@ -57,6 +58,61 @@ function tryLockBackup(res) {
 }
 function unlockBackup() { backupRunning = false; }
 
+// Trae a local (si hace falta), hace un snapshot de seguridad y restaura TODAS las piezas.
+async function restoreWhole(filename, write) {
+  const manifest = await engine.readManifest(filename);
+  write('🛟 Creando snapshot de seguridad antes de restaurar...\n');
+  await engine.createBackup({ items: manifest.items.map((i) => ({ class: i.class, name: i.name })), kind: 'resource', origin: 'pre-restore', write });
+  for (const it of manifest.items) await engine.restoreItem({ filename, item: it, write });
+}
+
+// ── Copias incrementales (restic) ────────────────────────────
+// Rutas antes de /:id para que /restic nunca se tome por un id.
+router.get('/restic', (req, res) => ok(res, { enabled: restic.isEnabled() }));
+
+router.put('/restic', wrap(async (req, res) => {
+  const r = await restic.enable(String(req.body?.password || ''));
+  audit(req.user?.username || 'system', clientIp(req), 'backup.restic.enable', r.created ? 'repositorio nuevo' : 'repositorio existente');
+  ok(res, { success: true, ...r });
+}));
+
+router.delete('/restic', (req, res) => {
+  restic.disable();
+  audit(req.user?.username || 'system', clientIp(req), 'backup.restic.disable', '');
+  ok(res, { success: true });
+});
+
+router.get('/restic/snapshots', wrap(async (req, res) => ok(res, { snapshots: await restic.listSnapshots() })));
+
+router.post('/restic/snapshot', (req, res) => {
+  if (!restic.isEnabled()) return fail(res, 400, 'Las copias incrementales no están activadas.');
+  if (!tryLockBackup(res)) return;
+  const items = Object.values(allResources()).flat();
+  audit(req.user?.username || 'system', clientIp(req), 'backup.restic.snapshot', `${items.length} piezas`);
+  startStream(res);
+  restic.snapshot({ items, origin: 'manual', write: (t) => res.write(t) })
+    .then(() => res.end('\n__TXPL_DONE__0'))
+    .catch((e) => res.end(`\n❌ ${e.message}\n__TXPL_DONE__1`))
+    .finally(unlockBackup);
+});
+
+router.post('/restic/snapshots/:sid/restore', wrap(async (req, res) => {
+  if (!tryLockBackup(res)) return;
+  audit(req.user?.username || 'system', clientIp(req), 'backup.restic.restore', String(req.params.sid).slice(0, 64));
+  startStream(res);
+  const write = (t) => res.write(t);
+  try {
+    const filename = await restic.materialize(String(req.params.sid), write);
+    write(`📦 Guardada como copia local ${filename}\n`);
+    await restoreWhole(filename, write);
+    res.end('\n__TXPL_DONE__0');
+  } catch (e) {
+    res.end(`\n❌ ${e.message}\n__TXPL_DONE__1`);
+  } finally {
+    unlockBackup();
+  }
+}));
+
 // ── Crear backup (streaming) ─────────────────────────────────
 router.post('/', (req, res) => {
   const { kind = 'full', resources = [] } = req.body || {};
@@ -94,7 +150,7 @@ router.post('/', (req, res) => {
 });
 
 // ── Manifest de un backup ────────────────────────────────────
-router.get('/:id/manifest', wrap(async (req, res) => {
+router.get('/:id(\\d+)/manifest', wrap(async (req, res) => {
   const row = queries.getBackup.get(+req.params.id);
   if (!row) return fail(res, 404, 'Backup no encontrado');
   const manifest = await engine.readManifest(row.filename);
@@ -102,7 +158,7 @@ router.get('/:id/manifest', wrap(async (req, res) => {
 }));
 
 // ── Restaurar (streaming), con snapshot de seguridad ─────────
-router.post('/:id/restore', wrap(async (req, res) => {
+router.post('/:id(\\d+)/restore', wrap(async (req, res) => {
   const row = queries.getBackup.get(+req.params.id);
   if (!row) return fail(res, 404, 'Backup no encontrado');
   const { items = [] } = req.body || {};
@@ -125,7 +181,7 @@ router.post('/:id/restore', wrap(async (req, res) => {
 }));
 
 // ── Descargar ────────────────────────────────────────────────
-router.get('/:id/download', (req, res) => {
+router.get('/:id(\\d+)/download', (req, res) => {
   const row = queries.getBackup.get(+req.params.id);
   if (!row || !B.isValidBackupFilename(row.filename)) return fail(res, 404, 'Backup no encontrado');
   const file = path.join(B.BACKUP_DIR, row.filename);
@@ -134,7 +190,7 @@ router.get('/:id/download', (req, res) => {
 });
 
 // ── Borrar ───────────────────────────────────────────────────
-router.delete('/:id', wrap(async (req, res) => {
+router.delete('/:id(\\d+)', wrap(async (req, res) => {
   const row = queries.getBackup.get(+req.params.id);
   if (!row) return fail(res, 404, 'Backup no encontrado');
   if (B.isValidBackupFilename(row.filename)) {
@@ -270,7 +326,7 @@ router.delete('/remote', wrap(async (req, res) => {
 }));
 
 // ── Subir un backup local al remoto ──────────────────────────
-router.post('/:id/upload', wrap(async (req, res) => {
+router.post('/:id(\\d+)/upload', wrap(async (req, res) => {
   const row = queries.getBackup.get(+req.params.id);
   if (!row) return fail(res, 404, 'Backup no encontrado');
   const r = await remote.uploadArchive({ filename: row.filename });
@@ -302,11 +358,7 @@ router.post('/remote/:filename/restore', wrap(async (req, res) => {
       const size = require('fs').statSync(require('path').join(B.BACKUP_DIR, filename)).size;
       queries.insertBackup.run({ filename, created_at: new Date().toISOString(), size_bytes: size, kind: 'full', scope: '[]', origin: 'remote-restore', status: 'ok', notes: null });
     }
-    // Snapshot pre-restore + restaurar TODAS las piezas del manifest.
-    const manifest = await engine.readManifest(filename);
-    res.write('🛟 Creando snapshot de seguridad antes de restaurar...\n');
-    await engine.createBackup({ items: manifest.items.map((i) => ({ class: i.class, name: i.name })), kind: 'resource', origin: 'pre-restore', write: (t) => res.write(t) });
-    for (const it of manifest.items) await engine.restoreItem({ filename, item: it, write: (t) => res.write(t) });
+    await restoreWhole(filename, (t) => res.write(t));
     res.end('\n__TXPL_DONE__0');
   } catch (e) {
     res.write('[error] ' + e.message + '\n');

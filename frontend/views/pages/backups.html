@@ -72,6 +72,11 @@
         <div class="backup-card-heading"><div><span class="eyebrow">Almacenamiento externo</span><h2>Copias remotas</h2></div><button class="btn btn-sm" onclick="loadRemoteBackups()" title="Actualizar copias remotas"><i class="ti ti-refresh"></i></button></div>
         <div id="remote-list" class="backup-remote-list"><span class="muted">Pulsa actualizar para consultar el remoto.</span></div>
       </article>
+
+      <article class="card backup-card">
+        <div class="backup-card-heading"><div><span class="eyebrow">Restic</span><h2>Copias incrementales</h2></div><button class="btn btn-sm" onclick="loadRestic(true)" title="Actualizar copias incrementales"><i class="ti ti-refresh"></i></button></div>
+        <div id="restic-box" class="backup-remote-list"><span class="muted">Cargando…</span></div>
+      </article>
     </aside>
   </section>
 </div>

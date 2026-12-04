@@ -26,6 +26,16 @@ async function main() {
   }
   if (!resources.length) { console.log('[backup-runner] sin recursos configurados'); return; }
 
+  // Con copias incrementales activadas, la programación las usa en vez del .tar.gz local
+  // (restic aplica su propia retención en el destino).
+  const restic = require('./lib/restic/engine');
+  if (restic.isEnabled()) {
+    console.log(`[backup-runner] copia incremental programada (${resources.length} piezas)`);
+    await restic.snapshot({ items: resources, origin: 'scheduled', write: (t) => process.stdout.write(t) });
+    console.log('[backup-runner] completado');
+    return;
+  }
+
   console.log(`[backup-runner] iniciando backup programado (${resources.length} piezas)`);
   await createBackup({ items: resources, kind: 'full', origin: 'scheduled', write: (t) => process.stdout.write(t) });
 

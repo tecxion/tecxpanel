@@ -7,6 +7,7 @@ async function loadBackups() {
   if (!data) return;
   loadBackupRemote();
   loadBackupResourceSummary();
+  loadRestic();
   updateBackupMetrics(data);
   const s = data.schedule || {};
   document.getElementById('bk-enabled').checked = !!s.enabled;
@@ -177,6 +178,71 @@ async function backupRemoteDelete(filename) {
   loadRemoteBackups();
 }
 
+// ── Copias incrementales (restic) ─────────────────────────────
+// withList=true consulta además las copias del destino (puede tardar unos segundos).
+async function loadRestic(withList = false) {
+  const box = document.getElementById('restic-box'); if (!box) return;
+  const [st, rm] = await Promise.all([req('GET', '/backups/restic'), req('GET', '/backups/remote')]);
+  if (!st || st.error) { box.innerHTML = `<p class="muted">${esc(st?.error || 'No disponible')}</p>`; return; }
+  if (!st.enabled) {
+    if (!rm?.remote) { box.innerHTML = '<p class="muted">Configura antes el <strong>destino remoto</strong>: las copias incrementales se guardan allí.</p>'; return; }
+    box.innerHTML = `<p class="backup-helper"><i class="ti ti-info-circle"></i> Cada copia sube solo lo que cambió desde la anterior: más rápida, ocupa menos y guarda 7 diarias, 4 semanales y 12 mensuales. La programación las usará en vez de los .tar.gz.</p>
+      <input type="password" id="restic-pass" class="backup-secret-input" placeholder="Contraseña de las copias (mín. 12 caracteres)" autocomplete="new-password">
+      <p class="backup-helper"><i class="ti ti-alert-triangle"></i> <strong>Guárdala fuera del servidor.</strong> Sin ella nadie, ni tú, puede recuperar estas copias. Si ya tenías copias en este destino (otro VPS), usa la misma.</p>
+      <button class="btn btn-primary backup-full-btn" onclick="resticEnable()"><i class="ti ti-player-play"></i> Activar copias incrementales</button>`;
+    return;
+  }
+  let list = '<p class="muted">Pulsa actualizar para ver las copias.</p>';
+  if (withList) {
+    const r = await req('GET', '/backups/restic/snapshots');
+    if (!r || r.error) list = `<p class="muted">${esc(r?.error || 'No se pudieron leer las copias')}</p>`;
+    else if (!r.snapshots.length) list = '<p class="muted">Aún no hay copias incrementales.</p>';
+    else list = '<div class="table-wrap"><table class="table"><thead><tr><th>Fecha</th><th>Tamaño</th><th></th></tr></thead><tbody>' +
+      r.snapshots.map((s) => `<tr><td>${esc(new Date(s.time).toLocaleString())}</td><td>${s.size != null ? fmtBytes(s.size) : '—'}${s.added != null ? ` <span class="muted">(+${fmtBytes(s.added)})</span>` : ''}</td>
+        <td style="text-align:right"><button class="btn btn-sm" data-bk-lock onclick="resticRestore('${esc(s.id)}')" title="Restaurar esta copia"><i class="ti ti-restore"></i></button></td></tr>`).join('') + '</tbody></table></div>';
+  }
+  box.innerHTML = `<div class="backup-button-row"><button class="btn btn-primary" data-bk-lock onclick="resticSnapshotNow()"><i class="ti ti-player-record"></i> Copia incremental ahora</button></div>${list}
+    <button class="btn btn-quiet-danger" onclick="resticDisable()"><i class="ti ti-player-stop"></i> Desactivar (no borra las copias)</button>`;
+}
+
+async function resticEnable() {
+  const password = document.getElementById('restic-pass').value;
+  toast('Preparando restic en el destino…', 'info');
+  const r = await req('PUT', '/backups/restic', { password });
+  if (!r) return;
+  if (r.error) { toast(r.error, 'error'); return; }
+  toast(r.created ? 'Copias incrementales activadas' : 'Copias incrementales activadas con las copias que ya había', 'success');
+  loadRestic(true);
+}
+
+async function resticDisable() {
+  if (!confirm('¿Desactivar las copias incrementales? Las que ya hay en el destino no se borran; la programación volverá a los .tar.gz.')) return;
+  await req('DELETE', '/backups/restic');
+  loadRestic();
+}
+
+async function resticRun(path, body) {
+  if (backupBusy) { toast('Ya hay una operación de backup en curso', 'info'); return; }
+  setBackupBusy(true);
+  try {
+    const con = document.getElementById('backups-console');
+    con.style.display = 'block'; con.textContent = '';
+    document.getElementById('bk-console-empty')?.style.setProperty('display', 'none');
+    await streamConsole(path, body, con);
+  } finally {
+    setBackupBusy(false);
+  }
+  loadBackups();
+  loadRestic(true);
+}
+
+const resticSnapshotNow = () => resticRun('/backups/restic/snapshot', {});
+
+function resticRestore(id) {
+  if (!confirm('Se descargará esta copia, se creará un snapshot de seguridad y luego se restaurará todo lo que contiene. ¿Continuar?')) return;
+  resticRun(`/backups/restic/snapshots/${encodeURIComponent(id)}/restore`, {});
+}
+
 // Cerrojo de reentrada: crear/restaurar comparten la misma consola y no deben
 // solaparse. Se activa de forma síncrona (antes de cualquier await) para que un
 // doble clic rápido no cuele dos operaciones a la vez.
@@ -260,4 +326,5 @@ Object.assign(window, {
   backupRemoteTypeChange, backupRestore, backupUpload, loadBackupRemote, loadBackups,
   loadRemoteBackups, saveBackupSchedule,
   loadBackupResourceSummary, updateBackupMetrics, renderBackupRemoteSummary,
+  loadRestic, resticEnable, resticDisable, resticSnapshotNow, resticRestore,
 });

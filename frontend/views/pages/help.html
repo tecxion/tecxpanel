@@ -21,7 +21,7 @@
   </div>
   <div class="txhelp">
 
-    <p>Guía rápida de cada sección del panel (versión <strong>2.19</strong>). Cada apartado indica su dificultad: <span class="lv b">Básico</span> <span class="lv i">Intermedio</span> <span class="lv a">Avanzado</span>. Para guías paso a paso, conceptos y glosario, consulta la <a href="https://github.com/tecxion/tecxpanel/wiki" target="_blank" rel="noopener">wiki del proyecto</a>.</p>
+    <p>Guía rápida de cada sección del panel (versión <strong>2.20</strong>). Cada apartado indica su dificultad: <span class="lv b">Básico</span> <span class="lv i">Intermedio</span> <span class="lv a">Avanzado</span>. Para guías paso a paso, conceptos y glosario, consulta la <a href="https://github.com/tecxion/tecxpanel/wiki" target="_blank" rel="noopener">wiki del proyecto</a>.</p>
     <p class="tip"><strong>¿Primera vez?</strong> El orden recomendado es: apunta tu dominio a la IP del VPS (registros <strong>A</strong> de <code>@</code> y <code>www</code>) → crea el sitio en <strong>Sitios y apps</strong> → activa HTTPS en <strong>SSL / HTTPS</strong> → programa <strong>Copias de seguridad</strong> → configura las <strong>Notificaciones</strong>. Atajo: <strong>Ctrl+K</strong> (Cmd+K en Mac) busca cualquier sección o recurso.</p>
 
     <h3><i class="ti ti-layout-dashboard"></i> Dashboard <span class="lv b">Básico</span></h3>
@@ -133,7 +133,9 @@
       <li><strong>Programación</strong> diaria o semanal con hora y retención (<strong>Guardar programación</strong>).</li>
       <li><strong>Restaurar</strong> todo o solo una pieza; antes de sobrescribir se guarda una copia de lo que se va a reemplazar.</li>
       <li><strong>Destino remoto</strong> (S3-compatible o SFTP, con rclone desde Plugins), con subida automática y <strong>cifrado</strong> opcional.</li>
+      <li><span class="nv">2.20</span> <strong>Copias incrementales</strong> (restic) en ese destino: cada copia sube solo lo que cambió, siempre cifrada con tu contraseña; se guardan 7 diarias, 4 semanales y 12 mensuales. Con ellas activas, la programación las usa en vez de los <code>.tar.gz</code>. Restaurar trae la copia al servidor y la aplica entera.</li>
     </ul>
+    <p class="warn">Guarda la contraseña de las copias incrementales <strong>fuera del VPS</strong>: sin ella no se pueden recuperar. En un VPS nuevo, actívalas con la misma contraseña y el mismo destino para ver las copias que ya había.</p>
     <p class="warn">Las copias locales incluyen el <code>.env</code> del panel y los volcados de las bases de datos sin cifrar. Si activas el cifrado remoto, guarda la contraseña <strong>fuera del VPS</strong>.</p>
 
     <h3><i class="ti ti-clock-play"></i> Tareas programadas <span class="lv i">Intermedio</span></h3>
@@ -157,7 +159,7 @@
       <tr><td>Fail2Ban</td><td>Bloquea IPs que intentan adivinar contraseñas (recomendado).</td></tr>
       <tr><td>Composer</td><td>Dependencias de proyectos PHP.</td></tr>
       <tr><td>Certbot</td><td>Certificados SSL (viene instalado).</td></tr>
-      <tr><td>rclone</td><td>Copias de seguridad a S3 o SFTP.</td></tr>
+      <tr><td>rclone</td><td>Copias de seguridad a S3 o SFTP (también lo usan las copias incrementales).</td></tr>
     </table></div>
 
     <h3><i class="ti ti-settings"></i> Ajustes y seguridad de la cuenta <span class="lv b">Básico</span></h3>

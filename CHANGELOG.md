@@ -8,6 +8,12 @@ Versionado `MAYOR.MENOR.PARCHE`, empezando en 2.0.0:
 Para publicar una versión: editar `VERSION` y `package.json`, añadir su sección aquí
 (`## X.Y.Z — fecha`) y hacer push a `main`. Los paneles detectan el cambio de `VERSION`.
 
+## 2.20.0 — 2026-12-04
+
+- **Copias incrementales con restic.** Tarjeta nueva en Copias de seguridad, sobre el destino remoto S3/SFTP que ya tengas (restic usa rclone, con las mismas credenciales). Cada copia sube solo lo que cambió, va siempre cifrada con tu contraseña (guardada cifrada en el panel) y se conservan 7 diarias, 4 semanales y 12 mensuales. El panel instala restic si falta. Con ellas activas, la programación hace copias incrementales en vez de `.tar.gz` locales. Restaurar descarga la copia como backup local normal, crea el snapshot de seguridad y la aplica entera. En un VPS nuevo, activarlas con la misma contraseña y destino recupera las copias que había.
+- Los sitios se copian conservando las fechas de los archivos.
+- **Arreglo:** «Desconectar destino» no funcionaba (la ruta `DELETE /api/backups/remote` la capturaba la de borrar un backup por id).
+
 ## 2.19.0 — 2026-12-04
 
 - **Actualizar apps Node sin ningún corte.** Las apps que arrancan con `node archivo.js`, `archivo.js` o `npm start` (si su script es `node archivo.js`) van en **modo cluster de PM2 con 1 instancia** (misma RAM que antes). `pm2 reload`, que se usa al sincronizar desde Git, en el webhook y en «Volver a esta», arranca la versión nueva y solo para la vieja cuando la nueva ya escucha. Las apps que ya estaban en modo fork se relanzan una vez en cluster en su próxima actualización (esa vez hay un corte de 1-2 s, como antes); si no arrancan en cluster, siguen en fork. Python, `next start` y comandos con opciones siguen como estaban.

@@ -146,4 +146,4 @@ async function testConnection() {
   } finally { await cleanup(); }
 }
 
-module.exports = { obscurePassword, buildEnv, uploadArchive, listRemote, downloadArchive, deleteRemote, testConnection };
+module.exports = { rcloneEnv, obscurePassword, buildEnv, uploadArchive, listRemote, downloadArchive, deleteRemote, testConnection };
