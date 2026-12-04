@@ -21,7 +21,7 @@
   </div>
   <div class="txhelp">
 
-    <p>Guía rápida de cada sección del panel (versión <strong>2.18</strong>). Cada apartado indica su dificultad: <span class="lv b">Básico</span> <span class="lv i">Intermedio</span> <span class="lv a">Avanzado</span>. Para guías paso a paso, conceptos y glosario, consulta la <a href="https://github.com/tecxion/tecxpanel/wiki" target="_blank" rel="noopener">wiki del proyecto</a>.</p>
+    <p>Guía rápida de cada sección del panel (versión <strong>2.19</strong>). Cada apartado indica su dificultad: <span class="lv b">Básico</span> <span class="lv i">Intermedio</span> <span class="lv a">Avanzado</span>. Para guías paso a paso, conceptos y glosario, consulta la <a href="https://github.com/tecxion/tecxpanel/wiki" target="_blank" rel="noopener">wiki del proyecto</a>.</p>
     <p class="tip"><strong>¿Primera vez?</strong> El orden recomendado es: apunta tu dominio a la IP del VPS (registros <strong>A</strong> de <code>@</code> y <code>www</code>) → crea el sitio en <strong>Sitios y apps</strong> → activa HTTPS en <strong>SSL / HTTPS</strong> → programa <strong>Copias de seguridad</strong> → configura las <strong>Notificaciones</strong>. Atajo: <strong>Ctrl+K</strong> (Cmd+K en Mac) busca cualquier sección o recurso.</p>
 
     <h3><i class="ti ti-layout-dashboard"></i> Dashboard <span class="lv b">Básico</span></h3>
@@ -67,6 +67,7 @@
     </ul>
     <h4>Versiones y vuelta atrás <span class="nv">2.8</span></h4>
     <p>Cada actualización desde Git (botón <strong>Sincronizar y desplegar</strong> en la ventana <strong>Git / Webhook</strong>, o un <code>git push</code>) guarda antes una copia de la versión actual. La versión antigua sigue funcionando mientras se instala y compila la nueva, y solo al final se reinicia la app. <strong>Si algo falla, vuelve sola a la copia.</strong> En <strong>Versiones anteriores</strong> puedes volver a cualquiera de las 4 últimas al instante con <strong>Volver a esta</strong>; la que dejas también se guarda y tu <code>.env</code> se conserva.</p>
+    <p><span class="nv">2.19</span> Las apps Node que arrancan con <code>node archivo.js</code> (o <code>npm start</code> que hace eso) van en <strong>modo cluster</strong> de PM2 con una sola instancia: al actualizar, la versión nueva arranca antes de parar la vieja y <strong>no se corta ninguna visita</strong>. Las apps creadas antes cambian solas en su próxima actualización (esa vez aún hay un corte de 1-2 s).</p>
     <p class="tip">Cada versión ocupa lo mismo que la app. Si la app guarda datos en su carpeta (SQLite, subidas), al volver atrás esos ficheros también vuelven; no se pierden, quedan en la versión «descartada».</p>
     <h4>Variables de entorno (.env) <span class="nv">2.10</span></h4>
     <ul>

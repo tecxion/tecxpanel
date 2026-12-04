@@ -85,7 +85,7 @@ Está desarrollado como una **SPA (Single Page Application)** modular en el fron
 
 ---
 
-## 🆕 Novedades 2.1 → 2.18
+## 🆕 Novedades 2.1 → 2.19
 
 Resumen de lo añadido tras la v2.0 (detalle completo en [`CHANGELOG.md`](CHANGELOG.md)):
 
@@ -106,6 +106,7 @@ Resumen de lo añadido tras la v2.0 (detalle completo en [`CHANGELOG.md`](CHANGE
 | **2.16** | **Editor de código** en Archivos y en el `.env` de las apps: resaltado, números de línea, buscar y reemplazar, Ctrl/Cmd+S. |
 | **2.17** | **Asistente IA** en el panel: un chat con Claude que consulta tu servidor y pide permiso antes de reiniciar, hacer copias o renovar SSL. |
 | **2.18** | **Página DNS** con la API de **Cloudflare** o **IONOS**: registros A, AAAA, CNAME, MX, TXT y CAA de tus dominios desde el panel, con botón «IP de este servidor». |
+| **2.19** | **Actualizar apps Node sin cortes**: arrancan en modo cluster de PM2 (1 instancia, misma RAM) y la versión nueva entra antes de parar la vieja. |
 | **2.14** | **Seguridad por sitio**: límite de peticiones por IP, **bloqueo por país** (GeoIP de DB-IP) y **WAF básico**, con vuelta atrás automática si Nginx no acepta la configuración. |
 | **2.13** | **Certificado wildcard** `*.midominio.es` por reto DNS con la API de **Cloudflare** o **IONOS** (credencial cifrada, renovación automática) y botón **Usar en sitio** para activarlo en cualquier subdominio. |
 | **2.12** | **Staging de sitios**: copia de pruebas en un clic (con su propia base de datos y WordPress ajustado solo), **Publicar** a producción conservando su configuración y subidas, y **deshacer la publicación**. |

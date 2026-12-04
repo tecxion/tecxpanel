@@ -19,7 +19,7 @@ const { gitEnv } = require('../lib/deploy');
 const deploy = require('../lib/deploy/engine');
 const { decryptSecret } = require('../lib/crypto');
 const releases = require('../lib/apps/release');
-const { detectProject } = require('../lib/appdeploy');
+const { detectProject, reloadPm2 } = require('../lib/appdeploy');
 
 const router = express.Router();
 
@@ -70,11 +70,7 @@ async function executeDeployment(appRow) {
 
     // 4. Reload PM2
     console.log(`[webhook] [${appRow.name}] Recargando en PM2: ${pm2Name}`);
-    const reloadRes = await runSafe('pm2', ['reload', pm2Name]);
-    if (!reloadRes.ok) {
-      // fallback to restart
-      await runSafe('pm2', ['restart', pm2Name]);
-    }
+    await reloadPm2(appRow);
 
     queries.setAppStatus.run('running', appRow.id);
     audit('system', '127.0.0.1', 'app.webhook.deploy.success', appRow.name);

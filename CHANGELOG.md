@@ -8,6 +8,10 @@ Versionado `MAYOR.MENOR.PARCHE`, empezando en 2.0.0:
 Para publicar una versión: editar `VERSION` y `package.json`, añadir su sección aquí
 (`## X.Y.Z — fecha`) y hacer push a `main`. Los paneles detectan el cambio de `VERSION`.
 
+## 2.19.0 — 2026-12-04
+
+- **Actualizar apps Node sin ningún corte.** Las apps que arrancan con `node archivo.js`, `archivo.js` o `npm start` (si su script es `node archivo.js`) van en **modo cluster de PM2 con 1 instancia** (misma RAM que antes). `pm2 reload`, que se usa al sincronizar desde Git, en el webhook y en «Volver a esta», arranca la versión nueva y solo para la vieja cuando la nueva ya escucha. Las apps que ya estaban en modo fork se relanzan una vez en cluster en su próxima actualización (esa vez hay un corte de 1-2 s, como antes); si no arrancan en cluster, siguen en fork. Python, `next start` y comandos con opciones siguen como estaban.
+
 ## 2.18.2 — 2026-12-04
 
 - **MCP y asistente IA: dos consultas nuevas de solo lectura.** `metricas_sistema` (historial de 24 h de CPU, RAM y disco, previsión de llenado del disco y peticiones por sitio) y `versiones_app` (versiones guardadas de una app). Los tokens `read` ya alcanzan `/api/system/metrics` y `/api/apps/:id/releases`; antes solo los de control total. El historial del `.env` sigue fuera a propósito (contiene secretos). MCP 0.2.1.

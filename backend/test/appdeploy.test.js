@@ -94,3 +94,20 @@ test('checkBuildRequirements: Python con .venv pasa', () => {
   const msg = appdeploy.checkBuildRequirements({ path: dir, type: 'python', start_cmd: 'python bot.py' });
   assert.strictEqual(msg, null);
 });
+
+test('buildPm2Launch: scripts Node van en cluster de 1 instancia (reload sin cortes)', () => {
+  const launch = (start_cmd, files) => appdeploy.buildPm2Launch({ pm2_name: 'txpl-app-web', path: files ? tmpProject(files) : '/var/www/web', type: 'nodejs', start_cmd });
+  const cluster = (args) => args.slice(-2).join(' ') === '-i 1';
+  assert.ok(cluster(launch('node server.js')));
+  assert.equal(launch('node server.js')[1], 'server.js');
+  assert.ok(cluster(launch('dist/index.mjs')));
+  // npm start → el script de package.json, si es un `node x.js` simple
+  const viaNpm = launch('npm start', { 'package.json': JSON.stringify({ scripts: { start: 'node app.js' } }) });
+  assert.deepEqual([viaNpm[1], cluster(viaNpm)], ['app.js', true]);
+  // Lo demás sigue en fork: next start, flags de node, npm start recursivo o sin package.json
+  assert.ok(!cluster(launch('npm start', { 'package.json': JSON.stringify({ scripts: { start: 'next start' } }) })));
+  assert.ok(!cluster(launch('npm start', { 'package.json': JSON.stringify({ scripts: { start: 'npm start' } }) })));
+  assert.ok(!cluster(launch('npm start')));
+  assert.ok(!cluster(launch('node --inspect server.js')));
+  assert.ok(!appdeploy.buildPm2Launch({ pm2_name: 'b', path: '/var/www/b', type: 'python', start_cmd: 'python bot.py' }).includes('-i'));
+});

@@ -2,6 +2,7 @@
 
 const path = require('path');
 const fs = require('fs');
+const { runSafe } = require('../common/run');
 
 // Entrypoints Python reconocidos (en orden de preferencia)
 const PY_ENTRIES = ['app.py', 'main.py', 'wsgi.py', 'server.py', 'bot.py', 'run.py'];
@@ -31,6 +32,21 @@ function removeAppDir(dir) {
   try { fs.rmSync(resolved, { recursive: true, force: true }); } catch (_) {}
 }
 
+// Script Node que PM2 puede arrancar en modo cluster (`node x.js`, `x.js` o `npm start` → `node x.js`).
+const RE_NODE_SCRIPT = /^[\w./-]+\.[cm]?js$/;
+function nodeScriptOf(cmd, cwd, nested = false) {
+  const parts = cmd.split(/\s+/).filter(Boolean);
+  if (parts.length === 1 && RE_NODE_SCRIPT.test(parts[0])) return parts[0];
+  if (parts.length === 2 && parts[0] === 'node' && RE_NODE_SCRIPT.test(parts[1])) return parts[1];
+  if (!nested && /^(npm|yarn|pnpm)( run)? start$/.test(parts.join(' '))) {
+    try {
+      const start = JSON.parse(fs.readFileSync(path.join(cwd, 'package.json'), 'utf8')).scripts?.start || '';
+      return nodeScriptOf(start.trim(), cwd, true);
+    } catch (_) { return null; }
+  }
+  return null;
+}
+
 // Reconstruye los argumentos de pm2 start a partir de la config guardada en la BD.
 function buildPm2Launch(appRow) {
   const pm2Name = appRow.pm2_name;
@@ -52,6 +68,11 @@ function buildPm2Launch(appRow) {
     // gunicorn / uvicorn / otro binario instalado en el venv
     return ['start', path.posix.join(venvBin, first), ...baseOpts, '--interpreter', 'none', '--', ...parts.slice(1)];
   }
+
+  // Node: modo cluster con 1 instancia (misma RAM): `pm2 reload` arranca la versión nueva y
+  // solo para la vieja cuando la nueva escucha, así recargar no corta ninguna petición.
+  const script = nodeScriptOf(cmd, cwd);
+  if (script) return ['start', script, ...baseOpts, '-i', '1'];
 
   if (/^(npm|yarn|pnpm)\b/.test(cmd)) {
     const parts = cmd.split(/\s+/);
@@ -174,7 +195,37 @@ function flattenSingleSubdir(cwd) {
   fs.rmdirSync(sub);
 }
 
+// Recarga una app de PM2 tras cambiar su código. Si va en modo fork pero ya puede ir en
+// cluster (apps creadas antes de 2.19), se relanza UNA vez en cluster (corte de 1-2 s, como
+// antes); desde ahí `pm2 reload` no corta. Si reload falla, restart.
+async function reloadPm2(appRow) {
+  const name = appRow.pm2_name;
+  if (buildPm2Launch(appRow).includes('-i')) {
+    const list = await runSafe('pm2', ['jlist']);
+    let proc = null;
+    try { proc = JSON.parse(list.stdout).find((p) => p.name === name); } catch (_) {}
+    if (proc && proc.pm2_env?.exec_mode === 'fork_mode') {
+      const env = { ...process.env };
+      if (appRow.port) env.PORT = String(appRow.port);
+      await runSafe('pm2', ['delete', name]);
+      const r = await runSafe('pm2', buildPm2Launch(appRow), { cwd: appRow.path, env });
+      await runSafe('pm2', ['save']);
+      if (r.ok) return 'App relanzada en modo cluster: desde ahora las recargas no cortan.';
+      // Si cluster no arranca (p. ej. una app que no lo soporta), vuelve al modo fork de siempre.
+      const fork = buildPm2Launch(appRow).filter((a, i, all) => a !== '-i' && all[i - 1] !== '-i');
+      const r2 = await runSafe('pm2', fork, { cwd: appRow.path, env });
+      await runSafe('pm2', ['save']);
+      return r2.ok ? 'No arrancó en modo cluster; sigue en modo fork.' : (r2.stderr || 'PM2 no pudo arrancar la app');
+    }
+  }
+  const r = await runSafe('pm2', ['reload', name]);
+  if (r.ok) return r.stdout || 'Aplicación recargada con éxito.';
+  const r2 = await runSafe('pm2', ['restart', name]);
+  return r2.stdout || r2.stderr || 'Aplicación reiniciada en PM2.';
+}
+
 module.exports = {
+  reloadPm2,
   removeAppDir,
   buildPm2Launch,
   checkBuildRequirements,

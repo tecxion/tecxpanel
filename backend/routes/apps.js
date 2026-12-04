@@ -13,7 +13,7 @@ const {
 const nginx = require('../lib/nginx');
 const { queries, audit } = require('../database');
 const {
-  removeAppDir, buildPm2Launch, checkBuildRequirements,
+  removeAppDir, buildPm2Launch, checkBuildRequirements, reloadPm2,
   detectProject, flattenSingleSubdir,
 } = require('../lib/appdeploy');
 const { findFreePort } = require('../lib/catalogEngine');
@@ -409,11 +409,7 @@ router.post('/:id/git-pull', wrap(async (req, res) => {
 // Nginx sirve la carpeta nueva al momento.
 async function reloadApp(appRow) {
   if (readDetect(appRow.path).servesStatic) return 'Sitio estático: Nginx ya sirve la versión nueva.';
-  const r = await runSafe('pm2', ['reload', appRow.pm2_name]);
-  if (r.ok) return r.stdout || 'Aplicación recargada con éxito.';
-  // Si falla o no está iniciado en PM2, iniciamos/reiniciamos directamente
-  const r2 = await runSafe('pm2', ['restart', appRow.pm2_name]);
-  return r2.stdout || r2.stderr || 'Aplicación reiniciada en PM2.';
+  return reloadPm2(appRow);
 }
 
 // GET /api/apps/:id/releases — versiones guardadas (la más reciente primero).
