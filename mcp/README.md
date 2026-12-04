@@ -7,7 +7,7 @@ Servidor [MCP](https://modelcontextprotocol.io) que permite a una IA (Claude Des
 - Es un paquete **aparte** del panel (ESM, con sus propias dependencias). **No se despliega en el VPS**: corre en **tu ordenador**.
 - El cliente MCP lo lanza como un proceso y habla con él por stdin/stdout. Cada herramienta se traduce en una petición HTTPS al panel, autenticada con un **token de API** (`Authorization: Bearer txpl_…`).
 - El token solo puede llamar a lo que permite su **ámbito** (ver "Ámbitos de token").
-- **Por defecto es de solo lectura** (13 herramientas). Las herramientas de acción y de control total solo se registran si activas `TXPL_ENABLE_WRITE=1` / `TXPL_ENABLE_ADMIN=1` **y** el token tiene ese ámbito.
+- **Por defecto es de solo lectura** (15 herramientas). Las herramientas de acción y de control total solo se registran si activas `TXPL_ENABLE_WRITE=1` / `TXPL_ENABLE_ADMIN=1` **y** el token tiene ese ámbito.
 
 ## Ámbitos de token
 
@@ -72,7 +72,7 @@ Variables de entorno:
 - `TXPL_ENABLE_WRITE=1`: registra las 4 herramientas de acción (necesita un token `write` o `admin`).
 - `TXPL_ENABLE_ADMIN=1`: registra `ejecutar_comando` y `llamar_api` (necesita un token `admin`).
 
-Sin las dos últimas, el servidor solo expone las 13 herramientas de lectura. Al arrancar escribe en stderr los ámbitos activos (`txpl-mcp: listo (solo lectura)`, `listo (lectura + escritura)`…).
+Sin las dos últimas, el servidor solo expone las 15 herramientas de lectura. Al arrancar escribe en stderr los ámbitos activos (`txpl-mcp: listo (solo lectura)`, `listo (lectura + escritura)`…).
 
 Ejemplo con acciones activadas (Claude Desktop):
 
@@ -103,6 +103,8 @@ Todas son `GET` de solo lectura.
 | `logs_contenedor` (`id`) | Últimas líneas de log de un contenedor | `/api/docker/containers/{id}/logs` |
 | `stats_contenedor` (`id`) | Uso de CPU y memoria de un contenedor | `/api/docker/containers/{id}/stats` |
 | `certificados_ssl` | Certificados SSL y su caducidad | `/api/ssl/certificates` |
+| `metricas_sistema` | Historial de 24 h de CPU, RAM y disco, previsión del disco y peticiones por sitio | `/api/system/metrics` |
+| `versiones_app` (`id`) | Versiones guardadas de una app (fecha, tipo, commit) | `/api/apps/{id}/releases` |
 | `listar_backups` | Copias de seguridad existentes | `/api/backups` |
 | `errores_recientes` | Errores recientes de nginx y del log del sistema (filtrados) | `/api/logs/errors` |
 

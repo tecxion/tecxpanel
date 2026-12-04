@@ -47,14 +47,14 @@ test('smoke stdio: registro condicionado y ejecutar_comando', async (t) => {
   const soloLectura = await conectar({ TXPL_TOKEN: 'txpl_admin' });
   try {
     const { tools } = await soloLectura.listTools();
-    assert.equal(tools.length, 13);
+    assert.equal(tools.length, 15);
     assert.ok(tools.every((x) => x.annotations?.readOnlyHint === true));
   } finally { await soloLectura.close(); }
 
   const total = await conectar({ TXPL_TOKEN: 'txpl_admin', TXPL_ENABLE_WRITE: '1', TXPL_ENABLE_ADMIN: '1' });
   try {
     const { tools } = await total.listTools();
-    assert.equal(tools.length, 19);
+    assert.equal(tools.length, 21);
     const ex = tools.find((x) => x.name === 'ejecutar_comando');
     assert.equal(ex.annotations.destructiveHint, true);
     assert.notEqual(ex.annotations.readOnlyHint, true);

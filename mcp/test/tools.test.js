@@ -40,10 +40,10 @@ const peticion = (n, args) => {
   return { t, method: t.method(parsed), path: t.path(parsed), body: t.body?.(parsed) };
 };
 
-test('nombres únicos: 13 de lectura, 4 de escritura y 2 de control total', () => {
+test('nombres únicos: 15 de lectura, 4 de escritura y 2 de control total', () => {
   assert.equal(new Set(TOOLS.map((t) => t.name)).size, TOOLS.length);
   const n = (s) => TOOLS.filter((t) => t.scope === s).length;
-  assert.deepEqual([n('read'), n('write'), n('admin'), TOOLS.length], [13, 4, 2, 19]);
+  assert.deepEqual([n('read'), n('write'), n('admin'), TOOLS.length], [15, 4, 2, 21]);
 });
 
 test('cada herramienta read es GET y casa con la lista blanca del backend', () => {
@@ -81,7 +81,7 @@ test('rutas y cuerpos de write/admin', () => {
 
 test('sin TXPL_ENABLE_WRITE/ADMIN no se registra ninguna write/admin', () => {
   assert.ok(toolsFor({}).every((t) => t.scope === 'read'));
-  assert.equal(toolsFor({}).length, 13);
+  assert.equal(toolsFor({}).length, 15);
   assert.ok(toolsFor({ TXPL_ENABLE_WRITE: 'true' }).every((t) => t.scope === 'read'));
   const w = toolsFor({ TXPL_ENABLE_WRITE: '1' });
   assert.deepEqual([...new Set(w.map((t) => t.scope))], ['read', 'write']);

@@ -8,6 +8,10 @@ Versionado `MAYOR.MENOR.PARCHE`, empezando en 2.0.0:
 Para publicar una versión: editar `VERSION` y `package.json`, añadir su sección aquí
 (`## X.Y.Z — fecha`) y hacer push a `main`. Los paneles detectan el cambio de `VERSION`.
 
+## 2.18.2 — 2026-12-04
+
+- **MCP y asistente IA: dos consultas nuevas de solo lectura.** `metricas_sistema` (historial de 24 h de CPU, RAM y disco, previsión de llenado del disco y peticiones por sitio) y `versiones_app` (versiones guardadas de una app). Los tokens `read` ya alcanzan `/api/system/metrics` y `/api/apps/:id/releases`; antes solo los de control total. El historial del `.env` sigue fuera a propósito (contiene secretos). MCP 0.2.1.
+
 ## 2.18.1 — 2026-12-03
 
 - **PowerDNS en bucle**: en servidores donde la antigua página DNS instaló PowerDNS, `pdns.service` quedaba habilitado y, si no podía usar el puerto 53 (*Unable to bind to UDP socket*), systemd lo reintentaba sin parar y llenaba el log. El actualizador ahora lo **desactiva** si está habilitado pero no funciona (no borra nada; un PowerDNS que funciona no se toca). El panel ya no usa PowerDNS desde la 2.18.

@@ -9,7 +9,7 @@ let aiBusy = false;
 let aiConfig = null;
 
 const AI_LABELS = {
-  estado_sistema: 'Consultando CPU, memoria y disco', estado_servicios: 'Revisando servicios', version_panel: 'Mirando la versión del panel',
+  estado_sistema: 'Consultando CPU, memoria y disco', estado_servicios: 'Revisando servicios', version_panel: 'Mirando la versión del panel', metricas_sistema: 'Revisando el historial de CPU, RAM y disco', versiones_app: 'Mirando las versiones de la app',
   listar_sitios: 'Listando sitios', listar_apps: 'Listando apps', logs_app: 'Leyendo logs de la app', listar_bases_datos: 'Listando bases de datos',
   listar_contenedores: 'Listando contenedores', logs_contenedor: 'Leyendo logs del contenedor', stats_contenedor: 'Midiendo el contenedor',
   certificados_ssl: 'Revisando certificados', listar_backups: 'Listando copias', errores_recientes: 'Buscando errores recientes',
